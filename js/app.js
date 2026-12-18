@@ -214,6 +214,17 @@
     return `<h3>Materiál a péče</h3>${popisHtml(odrazky)}${p.autor ? popisHtml(`Autor modelu: ${p.autor}`) : ""}`;
   }
 
+  /** Pod popisem: výrobce (údaje z OBCHOD) a upozornění – společné z OBCHOD.upozorneni, za ním vlastní u výrobku. */
+  function vyrobceHtml(p) {
+    const vyrobce = [OBCHOD.provozovatel, OBCHOD.adresa].filter(Boolean).map(esc);
+    if (OBCHOD.email) vyrobce.push(`<a class="link" href="mailto:${esc(OBCHOD.email)}">${esc(OBCHOD.email)}</a>`);
+    const upozorneni = [OBCHOD.upozorneni, p.upozorneni].map((t) => String(t || "").trim()).filter(Boolean).join(" ");
+    // Obal <div>: u výrobku bez popisu by jinak řádek dostal tučný styl úvodní věty (.detail-desc > p:first-child).
+    return `<div>${vyrobce.length ? `<p><strong>Výrobce:</strong> ${vyrobce.join(", ")}</p>` : ""}${
+      upozorneni ? `<p><strong>Upozornění:</strong> ${esc(upozorneni)}</p>` : ""
+    }</div>`;
+  }
+
   /** Kolik kusů dovolí zásoba, když už jsou v košíku „polozky“ (Infinity = bez hlídání zásob).
       „barva“ může být i seznam barev sady: při počtu podle barev sada ubere z každé barvy tolik, kolikrát je v ní. */
   function volnoZeZasob(p, barva, polozky) {
@@ -552,14 +563,19 @@
     return k ? `#nabidka/${encodeURIComponent(k)}` : "#nabidka";
   }
 
+  /** Kategorie, ve kterých je aspoň jeden výrobek z webu (prázdné se nezobrazují, ukážou se samy, až do nich něco přibude). */
+  function viditelneKategorie() {
+    return KATEGORIE.map((k) => ({ k, pocet: PRODUKTY.filter((p) => kategorieProduktu(p).includes(k)).length })).filter((x) => x.pocet > 0);
+  }
+
   function nabidka(kategorie) {
-    stavNabidky.kategorie = KATEGORIE.includes(kategorie) ? kategorie : "";
+    const kategorieWebu = viditelneKategorie();
+    stavNabidky.kategorie = kategorieWebu.some((x) => x.k === kategorie) ? kategorie : "";
     if (!stavNabidky.kategorie || stavNabidky.poradi.length !== PRODUKTY.length) zamichej();
     stavNabidky.razeni = stavNabidky.kategorie ? "nejnovejsi" : "nahodne";
     // Bez vybrané kategorie (klik na „Nabídka“) se ukáže vše; v seznamu jsou jen samotné kategorie.
-    const odkazy = KATEGORIE
-      .map((k) => {
-        const pocet = PRODUKTY.filter((p) => kategorieProduktu(p).includes(k)).length;
+    const odkazy = kategorieWebu
+      .map(({ k, pocet }) => {
         const aktivni = stavNabidky.kategorie === k;
         return `<li><a href="${adresaKategorie(k)}" ${aktivni ? 'aria-current="page"' : ""}><span>${esc(k)}</span><small>${pocet}</small></a></li>`;
       })
@@ -695,7 +711,7 @@
                   ${p.dobaVyroby ? `<div class="card"><dt>Doba výroby</dt><dd>${esc(p.dobaVyroby)}</dd></div>` : ""}
                 </dl>`
               : ""}
-            <div class="detail-desc">${p.popis ? popisHtml(p.popis) : ""}${peceHtml(p)}</div>
+            <div class="detail-desc">${p.popis ? popisHtml(p.popis) : ""}${vyrobceHtml(p)}${peceHtml(p)}</div>
             <div class="card buy">
               ${vyberVelikosti}
               ${vyberBarvy}
@@ -1038,7 +1054,7 @@
 
   /* ---------- Odeslání objednávky do databáze ---------- */
 
-  const TEXT_ODESLAT = "Odeslat objednávku";
+  const TEXT_ODESLAT = "Odeslat objednávku s povinností platby";
 
   // Náhodný klíč odeslání: když spojení vypadne až po uložení objednávky a zákazník dá „Odeslat“ znovu,
   // databáze vrátí tu první objednávku místo vytvoření druhé. Při změně košíku se klíč zahodí.

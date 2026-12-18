@@ -54,6 +54,9 @@ const OBCHOD = {
   // Dokud je tu [DOPLNIT …], zobrazí se na webu žlutě.
   provozovatel: "Klára Klaudy",
   ico: "02215497",
+  // Upozornění, které se ukáže u každého výrobku pod řádkem „Výrobce“. Vlastní upozornění výrobku
+  // (pole „Upozornění“ v administraci) se přidá za tento text.
+  upozorneni: "Obsahuje drobné díly, nevhodné pro děti do 3 let. Nedávejte do úst. PLA měkne od cca 55 °C.",
 };
 
 // Způsoby dopravy nabízené v košíku. adresa: "vydejni-misto" | "dorucovaci" | "zadna"

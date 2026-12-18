@@ -13,7 +13,7 @@
     barvy: "id,nazev,hex,poradi",
     kategorie: "id,nazev,poradi",
     produkty:
-      "id,nazev,popis,material,pece,autor,rozmery,doba_vyroby,doporuceny,rucne_malovano,cena,typ_moznosti,sada_stejne_kusy,rezim_zasob,vyprodano_rucne,vyprodano_nabidnout_vyrobu,poradi",
+      "id,nazev,popis,material,pece,autor,upozorneni,rozmery,doba_vyroby,doporuceny,rucne_malovano,cena,typ_moznosti,sada_stejne_kusy,rezim_zasob,vyprodano_rucne,vyprodano_nabidnout_vyrobu,poradi",
     produkt_kategorie: "produkt_id,kategorie_id",
     produkt_barvy: "produkt_id,barva_id,poradi,vyprodano_rucne,vyprodano_nabidnout_vyrobu",
     moznosti: "id,produkt_id,nazev,cena,poradi,aktivni,sada_stejne_kusy",
@@ -164,6 +164,7 @@
         material: p.material,
         pece: p.pece || [],
         autor: p.autor,
+        upozorneni: p.upozorneni,
         rozmery: p.rozmery,
         dobaVyroby: p.doba_vyroby,
         doporuceny: !!p.doporuceny,

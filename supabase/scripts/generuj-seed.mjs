@@ -43,6 +43,15 @@ const ZASOBY = {
   "had-trnity": { "Zelená": 2, "Modrozelená": 1, "Oranžovošedivá": 1 },
   "draci-vejce": 2,
 };
+// Vlastní upozornění výrobku (sloupec produkty.upozorneni, zadání 2e-1). Společné upozornění je v OBCHOD.upozorneni.
+const U_OHEBNE = "Nevhodné pro děti do 14 let, obsahuje pohyblivé a drobné části.";
+const U_TRNITE = "Pozor na špičaté části.";
+const UPOZORNENI = {
+  "had-kogi": U_OHEBNE,
+  "had-trnity": `${U_OHEBNE} ${U_TRNITE}`,
+  "had-trnity-se-stromem": `${U_OHEBNE} ${U_TRNITE}`,
+  drak: `${U_OHEBNE} ${U_TRNITE}`,
+};
 // Vymyšlené ruční „Momentálně vyprodáno“ (pro vyzkoušení přepínače).
 const RUCNE_VYPRODANO_BARVA = [
   { produkt: "dyne", barva: "Zelená", poznamka: "TESTOVACÍ: došel zelený filament", nabidnout: false },
@@ -61,8 +70,8 @@ w(`-- =====================================================================
 -- Výrobky, barvy a kategorie jsou převedené z data/produkty.js (stav k 6. 11. 2026)
 -- automaticky skriptem supabase/scripts/generuj-seed.mjs, aby se při přepisu nic neztratilo.
 -- Soubor neupravujte ručně, změňte skript nebo produkty.js a vygenerujte ho znovu.
--- Pouští se jednou, po všech migracích ze supabase/migrations/ (20261106120000_faze2_databaze.sql
--- a 20261109120000_faze2a_upravy.sql), na prázdnou databázi.
+-- Pouští se jednou, po všech migracích ze supabase/migrations/ (od 20261106120000_faze2_databaze.sql
+-- po 20261218120000_faze2e1_upozorneni.sql), na prázdnou databázi.
 -- =====================================================================
 
 begin;
@@ -111,8 +120,8 @@ PRODUKTY.forEach((p, i) => {
   });
 
   w(`-- ${p.nazev} (${p.id})`);
-  w(`insert into public.produkty (id, nazev, popis, material, pece, autor, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  ${q(p.id)}, ${q(p.nazev)}, ${q(dedent(p.popis))}, ${q(p.material || "PLA")}, ${pole(pece)}, ${q(p.autor)}, ${q(p.rozmery)}, ${q(p.dobaVyroby)},
+  w(`insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
+  ${q(p.id)}, ${q(p.nazev)}, ${q(dedent(p.popis))}, ${q(p.material || "PLA")}, ${pole(pece)}, ${q(p.autor)}, ${q(UPOZORNENI[p.id])}, ${q(p.rozmery)}, ${q(p.dobaVyroby)},
   ${!!p.doporuceny}, ${!!p.rucneMalovano}, ${moz.length ? "null" : Number(p.cena)}, ${q(p.varianty ? "varianta" : "velikost")},
   ${sadaVyrobku !== undefined && !Array.isArray(sadaVyrobku)}, ${q(rezim)}, ${!!rucne}, ${rucne ? rucne.nabidnout : true}, ${i + 1});`);
   if (rucne?.poznamka)
@@ -169,4 +178,5 @@ w("commit;");
 fs.writeFileSync(vystup, out.join("\n"));
 console.log(`Výrobků: ${PRODUKTY.length}, řádků: ${out.length}`);
 varovani.forEach((v) => console.warn("VAROVÁNÍ:", v));
+for (const id of Object.keys(UPOZORNENI)) if (!PRODUKTY.some((p) => p.id === id)) console.warn("VAROVÁNÍ: upozornění pro neznámý výrobek", id);
 for (const id of Object.keys(ZASOBY)) if (!PRODUKTY.some((p) => p.id === id)) console.warn("VAROVÁNÍ: zásoba pro neznámý výrobek", id);

@@ -782,6 +782,7 @@
       rozmery: p.rozmery,
       doba_vyroby: p.doba_vyroby,
       autor: p.autor,
+      upozorneni: p.upozorneni || "",
       rucne_malovano: p.rucne_malovano,
       doporuceny: p.doporuceny,
       aktivni: p.aktivni,
@@ -808,7 +809,7 @@
 
   function novyVyrobek() {
     return {
-      id: null, nazev: "", popis: "", material: "PLA", rozmery: "", doba_vyroby: "", autor: "",
+      id: null, nazev: "", popis: "", material: "PLA", rozmery: "", doba_vyroby: "", autor: "", upozorneni: "",
       rucne_malovano: false, doporuceny: false, aktivni: true, poradi: null, pece: [],
       kategorie: [], barvy: [], typ: "cena", cena: null, moznosti: [], sada: prazdnaSada(), fotky: [], smazaneFotky: [],
     };
@@ -913,6 +914,8 @@
           <div class="admin-zaskrtavaci">${typyPece()
             .map((t) => `<label class="admin-prepinac"><input type="checkbox" data-seznam="pece" data-hodnota="text" value="${esc(t)}" ${f.pece.includes(t) ? "checked" : ""} />${esc(POPISKY_PECE[t] || t)}</label>`)
             .join("")}</div>
+          <label class="field"><span>Upozornění u výrobku</span><textarea class="input" data-cesta="upozorneni" maxlength="500" rows="2">${esc(f.upozorneni)}</textarea></label>
+          <p class="hint">Nepovinné, např. „Pozor na špičaté části.“ Na webu se přidá za společné upozornění${typeof OBCHOD === "object" && OBCHOD && OBCHOD.upozorneni ? ` „${esc(OBCHOD.upozorneni)}“` : ""} (je v data/produkty.js u OBCHOD).</p>
         </section>
 
         <section class="card">
@@ -1211,7 +1214,7 @@
       const id = await dotaz(
         sb.rpc("uloz_vyrobek", {
           v: {
-            id: f.id, nazev: f.nazev.trim(), popis: f.popis, material: f.material, rozmery: f.rozmery, doba_vyroby: f.doba_vyroby, autor: f.autor,
+            id: f.id, nazev: f.nazev.trim(), popis: f.popis, material: f.material, rozmery: f.rozmery, doba_vyroby: f.doba_vyroby, autor: f.autor, upozorneni: f.upozorneni,
             rucne_malovano: f.rucne_malovano, doporuceny: f.doporuceny, aktivni: f.aktivni, poradi: f.poradi,
             pece: f.pece, kategorie: f.kategorie, barvy: f.barvy,
             typ_moznosti: f.typ === "varianta" ? "varianta" : "velikost",
