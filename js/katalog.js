@@ -65,6 +65,37 @@
     return klient;
   }
 
+  /** Objednávku a poptávku vytváří jen Edge Function „odeslani“ (ověří Turnstile, limit IP, pak zavolá
+      databázi). Vrací { data, error } jako supabase-js; error = { message, code, details, hint },
+      při výpadku spojení s prázdným code. */
+  async function odeslani(telo, cekaniMs) {
+    const c = window.FILARA_CONFIG || {};
+    try {
+      if (!c.supabaseUrl || !c.supabaseKey) throw new Error("V js/config.js chybí adresa nebo veřejný klíč Supabase.");
+      const hlavicky = { "Content-Type": "application/json", apikey: c.supabaseKey };
+      if (/^eyJ/.test(c.supabaseKey)) hlavicky.Authorization = `Bearer ${c.supabaseKey}`; // starší klíč „anon“ (JWT)
+      const casovac = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(cekaniMs) : undefined;
+      const r = await fetch(`${c.supabaseUrl.replace(/\/+$/, "")}/functions/v1/odeslani`, {
+        method: "POST",
+        headers: hlavicky,
+        body: JSON.stringify(telo),
+        signal: casovac,
+      });
+      const text = await r.text();
+      let json = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        /* není JSON */
+      }
+      if (r.ok) return { data: json, error: null };
+      if (json && typeof json === "object" && typeof json.message === "string") return { data: null, error: json };
+      return { data: null, error: { message: `HTTP ${r.status}`, code: "" } };
+    } catch (e) {
+      return { data: null, error: { message: String(e && e.message ? e.message : e), code: "" } };
+    }
+  }
+
   async function tabulka(nazev, sloupce) {
     let dotaz = db().from(nazev).select(sloupce);
     for (const s of RAZENI[nazev] || []) dotaz = dotaz.order(s);
@@ -215,23 +246,15 @@
       prevezmiZasoby(produkty, await nactiTabulky(ZASOBY));
     },
     /** Vytvoří objednávku funkcí vytvor_objednavku (ceny a zásoby hlídá databáze) a vrátí její souhrn
-        s platebními údaji. Při chybě vyhodí výjimku s .kod (např. "nedostatek_zasob", "limit_kusu";
-        prázdný = výpadek spojení), .detail (rozbalený JSON, je-li) a .hint. */
-    async vytvorObjednavku(zakaznik, polozky) {
-      let odpoved;
-      try {
-        // Na vytvoření objednávky čekáme déle než na katalog (zámky zásob ve špičce).
-        const casovac = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined;
-        let dotaz = db().rpc("vytvor_objednavku", { zakaznik, polozky });
-        if (casovac && dotaz.abortSignal) dotaz = dotaz.abortSignal(casovac);
-        odpoved = await dotaz;
-      } catch (e) {
-        odpoved = { error: { message: String(e && e.message ? e.message : e), code: "" } };
-      }
-      const { data, error } = odpoved;
+        s platebními údaji. Jde přes Edge Function „odeslani“ (ověření Turnstile a limit z jedné IP).
+        Při chybě vyhodí výjimku s .kod (např. "nedostatek_zasob", "limit_kusu", "turnstile_neovereno",
+        "limit_ip"; prázdný = výpadek spojení), .detail (rozbalený JSON, je-li) a .hint. */
+    async vytvorObjednavku(zakaznik, polozky, token) {
+      // Na vytvoření objednávky čekáme déle než na katalog (zámky zásob ve špičce).
+      const { data, error } = await odeslani({ druh: "objednavka", token, zakaznik, polozky }, 30000);
       if (!error && data && data.cislo) return data;
       const chyba = new Error(error ? error.message : "Prázdná odpověď databáze");
-      // Chyby z funkce mají kód PostgreSQL (P0001) a v message náš kód; výpadek spojení kód nemá.
+      // Chyby z funkce mají kód PostgreSQL (P0001) nebo FILARA a v message náš kód; výpadek spojení kód nemá.
       chyba.kod = error && error.code ? error.message : "";
       chyba.hint = error?.hint || "";
       try {
@@ -241,20 +264,11 @@
       }
       throw chyba;
     },
-    /** Odešle poptávku funkcí vytvor_poptavku (název výrobku si databáze vezme sama podle id).
-        Nic nevrací. Při chybě vyhodí výjimku s .kod ("neplatna_poptavka", "limit_poptavek";
-        prázdný = výpadek spojení) a .hint (česká věta pro zákazníka). */
-    async vytvorPoptavku(poptavka) {
-      let odpoved;
-      try {
-        let dotaz = db().rpc("vytvor_poptavku", { poptavka });
-        const casovac = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(CEKANI_MS) : undefined;
-        if (casovac && dotaz.abortSignal) dotaz = dotaz.abortSignal(casovac);
-        odpoved = await dotaz;
-      } catch (e) {
-        odpoved = { error: { message: String(e && e.message ? e.message : e), code: "" } };
-      }
-      const { error } = odpoved;
+    /** Odešle poptávku funkcí vytvor_poptavku (název výrobku si databáze vezme sama podle id),
+        přes Edge Function „odeslani“. Nic nevrací. Při chybě vyhodí výjimku s .kod ("neplatna_poptavka",
+        "limit_poptavek", "turnstile_neovereno", "limit_ip"; prázdný = výpadek spojení) a .hint. */
+    async vytvorPoptavku(poptavka, token) {
+      const { error } = await odeslani({ druh: "poptavka", token, poptavka }, CEKANI_MS);
       if (!error) return;
       const chyba = new Error(error.message);
       chyba.kod = error.code ? error.message : "";

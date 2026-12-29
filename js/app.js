@@ -967,6 +967,7 @@
             <label class="checkbox"><input type="checkbox" name="zapamatovat" ${zapamatovat ? "checked" : ""} />Zapamatovat si moje údaje pro příští objednávku (uloží se jen v tomto prohlížeči)</label>
             <div class="totals" id="soucty"></div>
             <p class="hint kosik-blokace" id="blokace" role="alert" hidden></p>
+            <div id="overeni-objednavky" style="margin:16px 0 12px"></div>
             <button type="submit" class="btn btn-primary btn-block" id="odeslat">${TEXT_ODESLAT}</button>
             <p class="hint">Po odeslání se vám hned ukážou platební údaje a QR kód pro platbu.</p>
             ${infoStranky.length ? `<p class="hint">Odesláním objednávky souhlasíte s <a class="link" href="#obchodni-podminky">obchodními podmínkami</a>. Jak nakládáme s vašimi údaji, najdete v <a class="link" href="#ochrana-osobnich-udaju">ochraně osobních údajů</a>.</p>` : ""}
@@ -1120,9 +1121,20 @@
       }
       case "neplatna_objednavka":
         return `Objednávku se nepodařilo odeslat, protože se mezitím změnila nabídka. Obnovte prosím stránku a zkontrolujte košík. Pokud potíže trvají, ${kontakt}.`;
+      case "turnstile_neovereno":
+        return "Nepodařilo se ověřit, že nejste robot. Potvrďte prosím ověření nad tlačítkem a objednávku odešlete znovu.";
+      case "limit_ip":
+        return `Z vaší internetové adresy jsme v poslední hodině přijali příliš mnoho objednávek. Zkuste to prosím později nebo nám <a class="link" href="mailto:${esc(OBCHOD.email)}">napište</a>.`;
       default:
         return `Objednávku se teď nepodařilo odeslat, spojení s naším obchodem nefunguje. Košík zůstává uložený, zkuste to prosím za chvíli znovu. Pokud potíže trvají, napište nám na <a class="link" href="mailto:${esc(OBCHOD.email)}">${esc(OBCHOD.email)}</a>.`;
     }
+  }
+
+  /** Hláška, když ještě není token ověření „nejste robot“ (co = „objednávku“ / „poptávku“ / „zprávu“). */
+  function hlaskaBezOvereni(overeni, co) {
+    return overeni.nenacteno()
+      ? `Ověření, že nejste robot, se nepodařilo načíst. Obnovte prosím stránku; pokud používáte blokování reklam, povolte pro tento web challenges.cloudflare.com. Případně nám <a class="link" href="mailto:${esc(OBCHOD.email)}">napište</a>.`
+      : `Počkejte prosím na dokončení ověření nad tlačítkem (případně ho potvrďte) a ${co} odešlete znovu.`;
   }
 
   /* ---------- Stránka „Děkujeme za objednávku“ ---------- */
@@ -1306,6 +1318,9 @@
       vykresliSoucty();
     });
 
+    // Ověření „nejste robot“ (Cloudflare Turnstile) nad tlačítkem; token ověří Edge Function na serveru.
+    const overeni = window.FilaraOvereni.vloz(document.getElementById("overeni-objednavky"), "objednavka");
+
     let odesilam = false;
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1316,6 +1331,12 @@
       // Zásilkovna přijde v kroku 2e; do databáze teď jde jen osobní odběr.
       if (DOPRAVA[udaje.doprava].adresa !== "zadna") {
         box.innerHTML = "Tento způsob dopravy zatím nejde objednat online. Vyberte prosím osobní odběr.";
+        box.hidden = false;
+        return;
+      }
+      const token = overeni.token();
+      if (!token) {
+        box.innerHTML = hlaskaBezOvereni(overeni, "objednávku");
         box.hidden = false;
         return;
       }
@@ -1336,6 +1357,7 @@
             klic_odeslani: klicOdeslani,
           },
           polozkyProDatabazi(),
+          token,
         );
         // Hotovo: údaje k platbě uložit, košík vyprázdnit, ukázat „Děkujeme“.
         ulozOdeslanou(objednavka);
@@ -1362,6 +1384,8 @@
         box.innerHTML = hlaskaChyby(chyba);
         box.hidden = false;
         box.scrollIntoView({ behavior: "smooth", block: "center" });
+        // Token jde použít jen jednou – pro další pokus (se stejným klic_odeslani) nové ověření.
+        overeni.reset();
       } finally {
         odesilam = false;
       }
@@ -1468,6 +1492,7 @@
         <label class="field"><span>E-mail <span class="povinne">*</span></span><input class="input" name="email" type="email" autocomplete="email" maxlength="254" placeholder="vas@email.cz" value="${esc(udaje.email)}" /></label>
         <label class="field"><span>Telefon</span><input class="input" name="telefon" type="tel" autocomplete="tel" maxlength="20" placeholder="+420 123 456 789" value="${esc(udaje.telefon)}" /></label>
         <label class="field"><span>Zpráva <span class="povinne">*</span></span><textarea class="input" name="zprava" maxlength="3000" rows="5" placeholder="${p ? "Kolik kusů potřebujete, do kdy, případně jiné přání" : "S čím vám můžeme pomoci?"}">${esc(zprava)}</textarea></label>
+        <div id="overeni-poptavky" style="margin-top:18px"></div>
         <button type="submit" class="btn btn-primary btn-block" id="odeslat-poptavku" style="margin-top:18px">${p ? "Odeslat poptávku" : "Odeslat zprávu"}</button>
         <p class="hint">Odpovíme vám na zadaný e-mail${p ? ", poptávka vás k ničemu nezavazuje" : ""}.</p>
         ${infoStranky.some((s) => s.adresa === "ochrana-osobnich-udaju") ? `<p class="hint">Jak nakládáme s vašimi údaji, najdete v <a class="link" href="#ochrana-osobnich-udaju">ochraně osobních údajů</a>.</p>` : ""}
@@ -1531,12 +1556,21 @@
       return chyby.length ? null : h;
     }
 
+    // Ověření „nejste robot“ (Cloudflare Turnstile) nad tlačítkem; token ověří Edge Function na serveru.
+    const overeni = window.FilaraOvereni.vloz(document.getElementById("overeni-poptavky"), "poptavka");
+
     let odesilam = false;
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (odesilam) return;
       const h = zkontroluj();
       if (!h) return;
+      const token = overeni.token();
+      if (!token) {
+        box.innerHTML = hlaskaBezOvereni(overeni, p ? "poptávku" : "zprávu");
+        box.hidden = false;
+        return;
+      }
       odesilam = true;
       tlacitko.disabled = true;
       tlacitko.textContent = "Odesílám…";
@@ -1546,15 +1580,20 @@
           produkt_id: p ? p.id : null,
           moznost: vyber?.velikost || null,
           barvy: vyber ? vyber.barvy.map((b) => b.nazev) : [],
-        });
+        }, token);
       } catch (chyba) {
         console.error("Poptávku se nepodařilo odeslat:", chyba);
         box.innerHTML =
           (chyba.kod === "neplatna_poptavka" || chyba.kod === "limit_poptavek") && chyba.hint
             ? esc(chyba.hint)
-            : `Zprávu se teď nepodařilo odeslat, spojení s naším obchodem nefunguje. Zkuste to prosím za chvíli znovu, nebo nám napište na <a class="link" href="mailto:${esc(OBCHOD.email)}">${esc(OBCHOD.email)}</a>.`;
+            : chyba.kod === "turnstile_neovereno"
+              ? `Nepodařilo se ověřit, že nejste robot. Potvrďte prosím ověření nad tlačítkem a ${p ? "poptávku" : "zprávu"} odešlete znovu.`
+              : chyba.kod === "limit_ip"
+                ? `Z vaší internetové adresy jsme v poslední hodině přijali příliš mnoho zpráv. Zkuste to prosím později nebo nám <a class="link" href="mailto:${esc(OBCHOD.email)}">napište</a>.`
+                : `Zprávu se teď nepodařilo odeslat, spojení s naším obchodem nefunguje. Zkuste to prosím za chvíli znovu, nebo nám napište na <a class="link" href="mailto:${esc(OBCHOD.email)}">${esc(OBCHOD.email)}</a>.`;
         box.hidden = false;
         box.scrollIntoView({ behavior: "smooth", block: "center" });
+        overeni.reset(); // token jde použít jen jednou
         tlacitko.disabled = false;
         tlacitko.textContent = textTlacitka;
         odesilam = false;
