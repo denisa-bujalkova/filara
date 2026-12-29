@@ -1587,7 +1587,7 @@
   function aktualniStranka() {
     // Poškozená adresa (např. ručně přepsané %) nesmí shodit celý web – ukáže se „Stránka nenalezena“.
     try {
-      // Část za „?“ (upřesnění poptávky) čte jen stránka poptávky, viz parametryAdresy().
+      // Část za „?“ (upřesnění poptávky) čte jen stránka poptávky, viz vyberZAdresy().
       return decodeURIComponent(location.hash.replace(/^#\/?/, "").split("?")[0]).split("/");
     } catch {
       return ["nenalezeno"];
