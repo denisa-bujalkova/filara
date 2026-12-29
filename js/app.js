@@ -13,6 +13,8 @@
   const najdiBarvu = (nazev) => barvaPodleNazvu.get(klicBarvy(nazev));
   // Kolik kusů jednoho výrobku smí být v jedné objednávce – přepíše se hodnotou z nastavení v databázi.
   let MAX_KUSU = 10;
+  // Text u poptávky „Objednat do výroby“ – přepíše se hodnotou z nastavení v databázi.
+  let TEXT_VYROBA = "Zvládneme vyrobit a doručit do 3 týdnů";
 
   // Katalog z data/produkty.js se nepoužije – výrobky, barvy a kategorie přijdou z databáze.
   // stavKatalogu: "nacita" | "ok" | "chyba"
@@ -27,6 +29,7 @@
     KATEGORIE.push(...k.kategorie);
     barvaPodleNazvu = new Map(BARVY.map((b) => [klicBarvy(b.nazev), b]));
     MAX_KUSU = Math.max(1, Math.floor(Number(k.nastaveni.max_kusu_vyrobku)) || 10);
+    if (typeof k.nastaveni.text_vyroba === "string" && k.nastaveni.text_vyroba.trim()) TEXT_VYROBA = k.nastaveni.text_vyroba.trim();
   }
 
   /** „1 kus“, „2 kusy“, „5 kusů“ */
@@ -787,6 +790,7 @@
       tlacitko.hidden = vyroba;
       vyberPoctu.hidden = vyroba;
       doVyroby.hidden = !vyroba;
+      if (vyroba) doVyroby.href = adresaPoptavky(p, velikost, sadaBarvy || [barva], 1);
 
       // Štítek „poslední kusy“ – jen u výrobků, u kterých hlídáme zásoby.
       stitek.textContent = zasoba === 2 ? "Zbývají poslední 2 kusy" : "Zbývá poslední kus";
@@ -994,7 +998,7 @@
           : "";
         const stitekPryc = s.pryc
           ? `<p class="cart-item-stav"><strong>Bohužel někdo byl rychlejší, kus je už pryč</strong>${
-              nabizetVyrobu(p, barvyPolozky(pol)) ? ` <a href="#kontakt">Můžeme ho vyrobit na zakázku</a>` : ""
+              nabizetVyrobu(p, barvyPolozky(pol)) ? ` <a href="${adresaPoptavky(p, pol.velikost, barvyPolozky(pol), pol.pocet)}">Můžeme ho vyrobit na zakázku</a>` : ""
             }</p>`
           : "";
         return `<li class="card cart-item${s.pryc ? " cart-item-pryc" : ""}">
@@ -1404,7 +1408,152 @@
             <iframe src="https://maps.google.com/maps?q=${adresaMapy}&output=embed" title="Mapa – Salon Clair, ${esc(OBCHOD.adresa)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
           </div>
         </div>
+        <div class="kontakt-formular">${formularPoptavkyHtml(null)}</div>
       </div>`;
+  }
+
+  /* ---------- Poptávka („Objednat do výroby“ a formulář na stránce Kontakt) ---------- */
+
+  /** Adresa stránky poptávky: #poptavka/id-vyrobku?velikost=…&barva=…&pocet=…
+      Velikost a barvy jsou jen nabídka pro formulář, databáze si je ověří sama. */
+  function adresaPoptavky(p, velikost, barvy, pocet) {
+    const q = new URLSearchParams();
+    if (velikost && velikostiProduktu(p).length > 1) q.set("velikost", velikost);
+    [...new Set([].concat(barvy).filter(Boolean))].forEach((b) => q.append("barva", b));
+    if (pocet > 1) q.set("pocet", String(pocet));
+    const s = q.toString();
+    return `#poptavka/${encodeURIComponent(p.id)}${s ? "?" + s : ""}`;
+  }
+
+  /** Upřesnění z adresy poptávky – jen hodnoty, které výrobek opravdu má. */
+  function vyberZAdresy(p) {
+    let q;
+    try {
+      q = new URLSearchParams(location.hash.split("?")[1] || "");
+    } catch {
+      q = new URLSearchParams();
+    }
+    const velikost = velikostiProduktu(p).length > 1 ? najdiVelikost(p, q.get("velikost"))?.nazev || null : null;
+    const barvy = q.getAll("barva").map(najdiBarvu).filter((b) => b && barvyProduktu(p).includes(b));
+    const pocet = Math.min(99, Math.max(1, Math.floor(Number(q.get("pocet"))) || 1));
+    return { velikost, barvy: [...new Set(barvy)], pocet };
+  }
+
+  function formularPoptavkyHtml(p, vyber) {
+    const zprava = p ? `Dobrý den, prosím o výrobu ${vyber.pocet} ks.` : "";
+    return `
+      <form class="card summary poptavka-form" id="poptavka" novalidate>
+        <h2>${p ? "Poptávka" : "Napište nám"}</h2>
+        <div class="error-box" id="chyby-poptavky" role="alert" hidden></div>
+        <p class="hint" style="margin:0 0 12px">Údaje označené <span class="povinne">*</span> jsou povinné.</p>
+        <label class="field"><span>Jméno a příjmení <span class="povinne">*</span></span><input class="input" name="jmeno" autocomplete="name" maxlength="120" value="${esc(udaje.jmeno)}" /></label>
+        <label class="field"><span>E-mail <span class="povinne">*</span></span><input class="input" name="email" type="email" autocomplete="email" maxlength="254" placeholder="vas@email.cz" value="${esc(udaje.email)}" /></label>
+        <label class="field"><span>Telefon</span><input class="input" name="telefon" type="tel" autocomplete="tel" maxlength="20" placeholder="+420 123 456 789" value="${esc(udaje.telefon)}" /></label>
+        <label class="field"><span>Zpráva <span class="povinne">*</span></span><textarea class="input" name="zprava" maxlength="3000" rows="5" placeholder="${p ? "Kolik kusů potřebujete, do kdy, případně jiné přání" : "S čím vám můžeme pomoci?"}">${esc(zprava)}</textarea></label>
+        <button type="submit" class="btn btn-primary btn-block" id="odeslat-poptavku" style="margin-top:18px">${p ? "Odeslat poptávku" : "Odeslat zprávu"}</button>
+        <p class="hint">Odpovíme vám na zadaný e-mail${p ? ", poptávka vás k ničemu nezavazuje" : ""}.</p>
+        ${infoStranky.some((s) => s.adresa === "ochrana-osobnich-udaju") ? `<p class="hint">Jak nakládáme s vašimi údaji, najdete v <a class="link" href="#ochrana-osobnich-udaju">ochraně osobních údajů</a>.</p>` : ""}
+      </form>`;
+  }
+
+  /** Stránka „Objednat do výroby“: výrobek se zvolenou barvou a velikostí, text z nastavení a formulář. */
+  function poptavkaStranka(id) {
+    const p = najdiProdukt(id);
+    if (!p)
+      return `
+        <div class="container page">
+          <h1 class="chrome-text">Napište nám</h1>
+          <p class="empty" style="margin:16px 0 0">Tento výrobek už v nabídce nemáme. Napište nám, co byste potřebovali, a domluvíme se.</p>
+          <div class="kontakt-formular">${formularPoptavkyHtml(null)}</div>
+        </div>`;
+    const vyber = vyberZAdresy(p);
+    const fotka = fotkyProduktu(p, vyber.barvy[0]?.nazev, vyber.velikost)[0];
+    return `
+      <div class="container page">
+        <nav class="breadcrumb"><a href="#nabidka">Nabídka</a> / <a href="#produkt/${encodeURIComponent(p.id)}">${esc(p.nazev)}</a></nav>
+        <h1 class="chrome-text">Objednat do výroby</h1>
+        <div class="cart-layout">
+          <div class="cart-items">
+            <div class="card cart-item">
+              <a href="#produkt/${encodeURIComponent(p.id)}" class="cart-item-thumb">${obrazek(fotka, p.nazev, PRODUKTY.indexOf(p))}</a>
+              <div class="cart-item-body">
+                <div class="cart-item-top"><a href="#produkt/${encodeURIComponent(p.id)}">${esc(p.nazev)}</a></div>
+                ${vyber.velikost ? `<div class="cart-item-meta">${popisekVelikosti(p)}: ${esc(vyber.velikost)}</div>` : ""}
+                ${vyber.barvy.map((b) => `<div class="cart-item-meta"><i style="background:${esc(b.hex)}"></i>${esc(b.nazev)}</div>`).join("")}
+                <p class="poptavka-vyroba">${esc(TEXT_VYROBA)}</p>
+              </div>
+            </div>
+          </div>
+          ${formularPoptavkyHtml(p, vyber)}
+        </div>
+      </div>`;
+  }
+
+  /** Odeslání poptávky do databáze (funkce vytvor_poptavku). p = výrobek, nebo null (stránka Kontakt). */
+  function napojPoptavku(p) {
+    const form = document.getElementById("poptavka");
+    if (!form) return;
+    const vyber = p ? vyberZAdresy(p) : null;
+    const box = document.getElementById("chyby-poptavky");
+    const tlacitko = document.getElementById("odeslat-poptavku");
+    const textTlacitka = tlacitko.textContent;
+
+    function zkontroluj() {
+      const h = Object.fromEntries(["jmeno", "email", "telefon", "zprava"].map((k) => [k, form.elements[k].value.trim()]));
+      const chyby = [];
+      const pole = [];
+      if (h.jmeno.length < 2) chyby.push("Vyplňte jméno a příjmení."), pole.push("jmeno");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(h.email)) chyby.push("Zadejte platný e-mail."), pole.push("email");
+      if (h.telefon && !/^\+?[0-9 ]{9,20}$/.test(h.telefon)) chyby.push("Zadejte platné telefonní číslo, nebo pole nechte prázdné."), pole.push("telefon");
+      if (!h.zprava) chyby.push("Napište nám prosím zprávu."), pole.push("zprava");
+      form.querySelectorAll(".input").forEach((el) => el.setAttribute("aria-invalid", String(pole.includes(el.name))));
+      box.innerHTML = chyby.map(esc).join("<br />");
+      box.hidden = chyby.length === 0;
+      if (pole.length) form.elements[pole[0]].focus();
+      return chyby.length ? null : h;
+    }
+
+    let odesilam = false;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (odesilam) return;
+      const h = zkontroluj();
+      if (!h) return;
+      odesilam = true;
+      tlacitko.disabled = true;
+      tlacitko.textContent = "Odesílám…";
+      try {
+        await window.FilaraKatalog.vytvorPoptavku({
+          ...h,
+          produkt_id: p ? p.id : null,
+          moznost: vyber?.velikost || null,
+          barvy: vyber ? vyber.barvy.map((b) => b.nazev) : [],
+        });
+      } catch (chyba) {
+        console.error("Poptávku se nepodařilo odeslat:", chyba);
+        box.innerHTML =
+          (chyba.kod === "neplatna_poptavka" || chyba.kod === "limit_poptavek") && chyba.hint
+            ? esc(chyba.hint)
+            : `Zprávu se teď nepodařilo odeslat, spojení s naším obchodem nefunguje. Zkuste to prosím za chvíli znovu, nebo nám napište na <a class="link" href="mailto:${esc(OBCHOD.email)}">${esc(OBCHOD.email)}</a>.`;
+        box.hidden = false;
+        box.scrollIntoView({ behavior: "smooth", block: "center" });
+        tlacitko.disabled = false;
+        tlacitko.textContent = textTlacitka;
+        odesilam = false;
+        return;
+      }
+      // Poděkování místo formuláře (e-mailem zatím nic neposíláme).
+      const dekujeme = document.createElement("div");
+      dekujeme.className = "card summary poptavka-form poptavka-dekujeme";
+      dekujeme.setAttribute("role", "status");
+      dekujeme.innerHTML = `
+        <h2>Děkujeme, ${p ? "poptávku" : "zprávu"} jsme přijali</h2>
+        <p>Ozveme se vám co nejdříve na e-mail <strong>${esc(h.email)}</strong>.</p>
+        <p class="hint">Potvrzení e-mailem zatím neposíláme.</p>
+        ${p ? `<a href="#nabidka" class="btn btn-secondary">Zpět na nabídku</a>` : ""}`;
+      form.replaceWith(dekujeme);
+      dekujeme.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
   }
 
   /* ---------- Obchodní podmínky, reklamace, ochrana údajů (texty v data/podminky.js) ---------- */
@@ -1438,14 +1587,15 @@
   function aktualniStranka() {
     // Poškozená adresa (např. ručně přepsané %) nesmí shodit celý web – ukáže se „Stránka nenalezena“.
     try {
-      return decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
+      // Část za „?“ (upřesnění poptávky) čte jen stránka poptávky, viz parametryAdresy().
+      return decodeURIComponent(location.hash.replace(/^#\/?/, "").split("?")[0]).split("/");
     } catch {
       return ["nenalezeno"];
     }
   }
 
   // Stránky, které bez katalogu z databáze nejdou ukázat.
-  const STRANKY_S_KATALOGEM = ["nabidka", "produkty", "produkt", "kosik"];
+  const STRANKY_S_KATALOGEM = ["nabidka", "produkty", "produkt", "kosik", "poptavka"];
 
   function zobraz(volby = {}) {
     const [stranka, param] = aktualniStranka();
@@ -1463,7 +1613,13 @@
       app.innerHTML = kosikStranka();
       napojKosik();
     } else if (stranka === "o-nas") app.innerHTML = oNas();
-    else if (stranka === "kontakt") app.innerHTML = kontakt();
+    else if (stranka === "kontakt") {
+      app.innerHTML = kontakt();
+      napojPoptavku(null);
+    } else if (stranka === "poptavka") {
+      app.innerHTML = poptavkaStranka(param);
+      napojPoptavku(najdiProdukt(param) || null);
+    }
     else if (stranka === "dekujeme") {
       app.innerHTML = dekujeme();
       napojDekujeme();

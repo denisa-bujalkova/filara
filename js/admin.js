@@ -1,4 +1,4 @@
-/* Správa obchodu FILARA (admin.html): přihlášení s dvoufázovým ověřením, objednávky, „Čeká na platbu“, sklad.
+/* Správa obchodu FILARA (admin.html): přihlášení s dvoufázovým ověřením, objednávky, „Čeká na platbu“, poptávky, sklad.
    Data chrání databáze: tabulky objednávek a nastavení čte jen admin zapsaný v tabulce admini
    a přihlášený s druhým faktorem (je_admin() kontroluje aal2). Tato stránka jen ukazuje, co databáze pustí. */
 (function () {
@@ -230,6 +230,7 @@
     menu.querySelectorAll("a").forEach((a) => (a.getAttribute("href") === `#${aktivni}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
     if (str === "objednavky") return seznamObjednavek();
     if (str === "objednavka") return detailObjednavky(Number(param));
+    if (str === "poptavky") return poptavky();
     if (str === "sklad") return sklad();
     if (str === "vyrobky") return seznamVyrobku();
     if (str === "vyrobek") return formularVyrobku(decodeURIComponent(param || ""));
@@ -487,6 +488,109 @@
       }
       e.target.disabled = false;
     });
+  }
+
+  /* ---------- Poptávky („Objednat do výroby“ a formulář na stránce Kontakt) ---------- */
+
+  // Zákazník poptávku vkládá funkcí vytvor_poptavku; admin ji čte, maže a mění jen „vyřízeno“ a poznámku.
+  async function poptavky() {
+    const posun = window.scrollY;
+    if (!document.getElementById("poptavky-seznam")) stranka(`<h1 class="chrome-text">Poptávky</h1><p class="admin-prazdne">Načítám…</p>`);
+    let seznam;
+    try {
+      seznam = await dotaz(
+        sb
+          .from("poptavky")
+          .select("id,vytvoreno,jmeno,email,telefon,zprava,produkt_id,nazev_produktu,upresneni,vyrizeno,poznamka_admin")
+          .order("vyrizeno", { ascending: true })
+          .order("vytvoreno", { ascending: false })
+          .limit(300),
+      );
+    } catch {
+      return;
+    }
+    const nevyrizene = seznam.filter((q) => !q.vyrizeno).length;
+    stranka(`
+      <h1 class="chrome-text">Poptávky</h1>
+      <p class="hint" style="margin:-8px 0 16px">Nevyřízené nahoře, od nejnovějších. Zákazníkovi odpovíte e-mailem (klikněte na adresu). Nevyřízené: <strong>${nevyrizene}</strong>.</p>
+      ${
+        seznam.length
+          ? `<ul class="admin-seznam" id="poptavky-seznam">${seznam.map(poptavkaHtml).join("")}</ul>${
+              seznam.length === 300 ? `<p class="hint">Ukazujeme 300 poptávek. Starší vyřízené můžete smazat.</p>` : ""
+            }`
+          : `<p class="admin-prazdne" id="poptavky-seznam">Zatím žádné poptávky.</p>`
+      }`);
+    window.scrollTo(0, posun);
+
+    el.querySelectorAll("[data-vyrizeno]").forEach((box) =>
+      box.addEventListener("change", async () => {
+        box.disabled = true;
+        try {
+          const r = await dotaz(sb.from("poptavky").update({ vyrizeno: box.checked }).eq("id", Number(box.dataset.vyrizeno)).select("id"));
+          if (!r || !r.length) throw new Error("nezměněno");
+          toast(box.checked ? "Poptávka je vyřízená." : "Poptávka je zase nevyřízená.");
+        } catch (e) {
+          if (e.message === "nezměněno") toast("Poptávku se nepodařilo změnit. Obnovte prosím stránku.");
+          box.checked = !box.checked;
+          box.disabled = false;
+          return;
+        }
+        poptavky();
+      }),
+    );
+    el.querySelectorAll("[data-ulozit-poznamku]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.ulozitPoznamku);
+        btn.disabled = true;
+        try {
+          const r = await dotaz(sb.from("poptavky").update({ poznamka_admin: document.getElementById(`poznamka-${id}`).value }).eq("id", id).select("id"));
+          toast(r && r.length ? "Poznámka uložena." : "Poznámku se nepodařilo uložit. Obnovte prosím stránku.");
+        } catch {
+          /* hláška už je venku */
+        }
+        btn.disabled = false;
+      }),
+    );
+    el.querySelectorAll("[data-smazat-poptavku]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.smazatPoptavku);
+        const q = seznam.find((x) => x.id === id);
+        if (!confirm(`Opravdu smazat poptávku od ${q ? q.jmeno : "zákazníka"}? Smazání nejde vrátit zpět.`)) return;
+        btn.disabled = true;
+        try {
+          const r = await dotaz(sb.from("poptavky").delete().eq("id", id).select("id"));
+          if (!r || !r.length) throw new Error("nesmazáno");
+          toast("Poptávka smazána.");
+        } catch (e) {
+          if (e.message === "nesmazáno") toast("Poptávku se nepodařilo smazat. Obnovte prosím stránku.");
+          btn.disabled = false;
+          return;
+        }
+        poptavky();
+      }),
+    );
+  }
+
+  function poptavkaHtml(q) {
+    const predmet = q.nazev_produktu ? `Poptávka: ${q.nazev_produktu}` : "Vaše zpráva";
+    const mailto = `mailto:${encodeURIComponent(q.email).replace(/%40/g, "@")}?subject=${encodeURIComponent(predmet)}`;
+    const vyrobek = q.nazev_produktu
+      ? `${q.produkt_id ? `<a class="link" href="index.html#produkt/${encodeURIComponent(q.produkt_id)}" target="_blank" rel="noopener">${esc(q.nazev_produktu)}</a>` : esc(q.nazev_produktu)}${q.upresneni ? ` (${esc(q.upresneni)})` : ""}`
+      : "";
+    return `<li class="card admin-karta${q.vyrizeno ? " poptavka-vyrizena" : ""}">
+      <div class="admin-karta-hlavicka"><h2>${esc(q.jmeno)}</h2><span class="stav ${q.vyrizeno ? "stav-vyrizena" : "stav-nova"}">${q.vyrizeno ? "Vyřízená" : "Nevyřízená"}</span></div>
+      <p class="admin-meta"><a class="link" href="${esc(mailto)}">${esc(q.email)}</a>${
+        q.telefon ? ` · <a class="link" href="tel:${esc(String(q.telefon).replace(/[^\d+]/g, ""))}">${esc(q.telefon)}</a>` : ""
+      } · ${kdy(q.vytvoreno)}</p>
+      <p class="admin-meta">${vyrobek ? `Výrobek: ${vyrobek}` : "Ze stránky Kontakt (bez výrobku)"}</p>
+      <p class="admin-poznamka poptavka-zprava">${esc(q.zprava)}</p>
+      <label class="checkbox poptavka-prepinac"><input type="checkbox" data-vyrizeno="${q.id}" ${q.vyrizeno ? "checked" : ""} />Vyřízeno</label>
+      <label class="field"><span>Poznámka (vidíte ji jen vy)</span><textarea class="input" id="poznamka-${q.id}" maxlength="2000">${esc(q.poznamka_admin)}</textarea></label>
+      <div class="admin-akce">
+        <button type="button" class="btn btn-secondary" data-ulozit-poznamku="${q.id}">Uložit poznámku</button>
+        <button type="button" class="link-button admin-smazat" data-smazat-poptavku="${q.id}">Smazat</button>
+      </div>
+    </li>`;
   }
 
   /* ---------- Sklad ---------- */

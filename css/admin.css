@@ -624,3 +624,25 @@
   padding: 2px;
   background: var(--surface);
 }
+
+/* Poptávky */
+.poptavka-zprava {
+  margin: 10px 0 12px;
+  border-left: 3px solid var(--line-strong);
+  padding-left: 10px;
+}
+
+.poptavka-prepinac {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.poptavka-vyrizena {
+  opacity: 0.75;
+}
+
+.admin-akce .admin-smazat {
+  align-self: center;
+}

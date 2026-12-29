@@ -238,6 +238,26 @@
       }
       throw chyba;
     },
+    /** Odešle poptávku funkcí vytvor_poptavku (název výrobku si databáze vezme sama podle id).
+        Nic nevrací. Při chybě vyhodí výjimku s .kod ("neplatna_poptavka", "limit_poptavek";
+        prázdný = výpadek spojení) a .hint (česká věta pro zákazníka). */
+    async vytvorPoptavku(poptavka) {
+      let odpoved;
+      try {
+        let dotaz = db().rpc("vytvor_poptavku", { poptavka });
+        const casovac = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(CEKANI_MS) : undefined;
+        if (casovac && dotaz.abortSignal) dotaz = dotaz.abortSignal(casovac);
+        odpoved = await dotaz;
+      } catch (e) {
+        odpoved = { error: { message: String(e && e.message ? e.message : e), code: "" } };
+      }
+      const { error } = odpoved;
+      if (!error) return;
+      const chyba = new Error(error.message);
+      chyba.kod = error.code ? error.message : "";
+      chyba.hint = error.hint || "";
+      throw chyba;
+    },
     sestav, // pro testy
   };
 })();

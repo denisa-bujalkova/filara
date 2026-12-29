@@ -1987,6 +1987,39 @@ mark.doplnit {
   color: var(--muted);
 }
 
+/* ---------- Poptávka („Objednat do výroby“, formulář na stránce Kontakt) ---------- */
+
+.kontakt-formular {
+  max-width: 560px;
+  margin-top: 24px;
+}
+
+.kontakt-formular .summary {
+  position: static;
+}
+
+.prose .poptavka-form .hint {
+  margin: 6px 0 0;
+}
+
+.poptavka-vyroba {
+  margin: 10px 0 0;
+  font-weight: 600;
+  color: var(--cyan);
+}
+
+.poptavka-dekujeme h2 {
+  margin-bottom: 10px;
+}
+
+.poptavka-dekujeme p {
+  margin: 0 0 8px;
+}
+
+.poptavka-dekujeme .btn {
+  margin-top: 10px;
+}
+
 @media print {
   .header,
   .footer,
