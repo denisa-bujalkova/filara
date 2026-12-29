@@ -830,16 +830,8 @@
             <label class="field"><span>Poznámka k objednávce</span><textarea class="input" name="poznamka" maxlength="1000">${esc(udaje.poznamka)}</textarea></label>
             <label class="checkbox"><input type="checkbox" name="zapamatovat" ${zapamatovat ? "checked" : ""} />Zapamatovat si moje údaje pro příští objednávku (uloží se jen v tomto prohlížeči)</label>
             <div class="totals" id="soucty"></div>
-            <button type="submit" class="btn btn-primary btn-block">Odeslat objednávku e-mailem</button>
-            <p class="hint">Otevře se váš e-mailový program s připravenou objednávkou – stačí ji odeslat. Potvrzení a platební údaje vám pošleme zpět.</p>
+            <p class="hint">Objednávky zatím nepřijímáme, spustíme je brzy</p>
             ${infoStranky.length ? `<p class="hint">Odesláním objednávky souhlasíte s <a class="link" href="#obchodni-podminky">obchodními podmínkami</a>. Jak nakládáme s vašimi údaji, najdete v <a class="link" href="#ochrana-osobnich-udaju">ochraně osobních údajů</a>.</p>` : ""}
-            <div class="after-send" id="po-odeslani" hidden>
-              Neotevřel se e-mail? Zkopírujte objednávku a pošlete ji na <a class="link" href="mailto:${esc(OBCHOD.email)}">${esc(OBCHOD.email)}</a>.
-              <div class="actions">
-                <button type="button" class="btn btn-secondary" id="kopirovat">Zkopírovat objednávku</button>
-                <button type="button" class="btn btn-secondary" id="vyprazdnit">Objednávku jsem odeslal/a – vyprázdnit košík</button>
-              </div>
-            </div>
           </form>
         </div>
       </div>`;
@@ -983,16 +975,8 @@ Děkuji`;
       vykresliSoucty();
     });
 
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      if (!zkontrolujUdaje(form)) return;
-      ulozUdaje();
-      const predmet = `Objednávka z webu ${OBCHOD.nazev} – ${udaje.jmeno.trim()}`;
-      const odkaz = document.createElement("a");
-      odkaz.href = `mailto:${OBCHOD.email}?subject=${encodeURIComponent(predmet)}&body=${encodeURIComponent(textObjednavky())}`;
-      odkaz.click();
-      document.getElementById("po-odeslani").hidden = false;
-    });
+    // Objednávky zatím nepřijímáme: formulář se nesmí odeslat ani klávesou Enter.
+    form.addEventListener("submit", (e) => e.preventDefault());
 
     document.getElementById("zapomenout")?.addEventListener("click", () => {
       zapamatovat = false;
@@ -1000,28 +984,6 @@ Děkuji`;
       PAMATOVANE_UDAJE.forEach((k) => (udaje[k] = ""));
       zobraz();
       toast("Uložené údaje jsme z tohoto prohlížeče smazali.");
-    });
-
-    document.getElementById("kopirovat").addEventListener("click", async (e) => {
-      const text = textObjednavky();
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        const t = document.createElement("textarea");
-        t.value = text;
-        document.body.append(t);
-        t.select();
-        document.execCommand("copy");
-        t.remove();
-      }
-      e.target.textContent = "Zkopírováno ✓";
-    });
-
-    document.getElementById("vyprazdnit").addEventListener("click", () => {
-      kosik = [];
-      ulozKosik();
-      toast("Děkujeme za objednávku! Ozveme se vám co nejdříve.");
-      location.hash = "";
     });
   }
 
