@@ -205,7 +205,7 @@
   }
 
   /** Blok „Materiál a péče“ pod popisem: společné odrážky z MATERIAL_A_PECE, za nimi doplňky podle pece u výrobku
-      (pece: "ohebne" nebo ["led", "zavesne"]) a nakonec autor modelu, pokud je vyplněný. */
+      (pece: "ohebne" nebo ["led", "zavesne"]). */
   function peceHtml(p) {
     const doplnky = [].concat(p.pece || []).map((typ) => PECE[typ] || "");
     const odrazky = [MATERIAL_A_PECE, ...doplnky]
@@ -214,19 +214,36 @@
       .map((r) => r.trim())
       .filter(Boolean)
       .join("\n");
-    return `<h3>Materiál a péče</h3>${popisHtml(odrazky)}${p.autor ? popisHtml(`Autor modelu: ${p.autor}`) : ""}`;
+    return odrazky ? `<h3>Materiál a péče</h3>${popisHtml(odrazky)}` : "";
   }
 
-  /** Pod popisem: výrobce (údaje z OBCHOD) a upozornění – společné z OBCHOD.upozorneni, za ním upozornění kategorií
-      výrobku (např. Sběratelské figurky) a nakonec vlastní u výrobku. Stejný text se neopakuje. */
-  function vyrobceHtml(p) {
+  /** Text upozornění výrobku jako jeden odstavec (pravidla skládání jsou popsaná u OBCHOD v data/produkty.js):
+      1. věta o věku: upozornění kategorií výrobku (např. Sběratelské figurky „… od 14 let.“), nebo když žádné nemá,
+         OBCHOD.upozorneniVek („Nevhodné pro děti do 3 let.“) – nikdy obojí,
+      2. OBCHOD.upozorneni (drobné díly, ústa, teplota – u všech výrobků),
+      3. vlastní upozornění výrobku (pole v administraci).
+      Stejná věta se neopakuje. */
+  function textUpozorneni(p) {
+    const kategorie = (p.upozorneniKategorii || []).map((t) => String(t || "").trim()).filter(Boolean);
+    const casti = [...(kategorie.length ? kategorie : [OBCHOD.upozorneniVek]), OBCHOD.upozorneni, p.upozorneni];
+    const vety = casti
+      .map((t) => String(t || "").trim())
+      .filter(Boolean)
+      .flatMap((t) => t.match(/[^.!?]+[.!?]*/g) || [])
+      .map((v) => v.trim())
+      .filter(Boolean);
+    return [...new Set(vety)].join(" ");
+  }
+
+  /** Pod „Materiál a péče“: upozornění (jeden odstavec), pak nenápadně autor modelu (je-li vyplněný) a výrobce.
+      Řádek Výrobce je zákonná povinnost: jméno, adresa a e-mail musí zůstat čitelné. */
+  function upozorneniAVyrobceHtml(p) {
+    const upozorneni = textUpozorneni(p);
     const vyrobce = [OBCHOD.provozovatel, OBCHOD.adresa].filter(Boolean).map(esc);
     if (OBCHOD.email) vyrobce.push(`<a class="link" href="mailto:${esc(OBCHOD.email)}">${esc(OBCHOD.email)}</a>`);
-    const upozorneni = [...new Set([OBCHOD.upozorneni, ...(p.upozorneniKategorii || []), p.upozorneni].map((t) => String(t || "").trim()).filter(Boolean))].join(" ");
+    const drobne = [p.autor ? `<p>Autor modelu: ${esc(p.autor)}</p>` : "", vyrobce.length ? `<p>Výrobce: ${vyrobce.join(", ")}</p>` : ""].join("");
     // Obal <div>: u výrobku bez popisu by jinak řádek dostal tučný styl úvodní věty (.detail-desc > p:first-child).
-    return `<div>${vyrobce.length ? `<p><strong>Výrobce:</strong> ${vyrobce.join(", ")}</p>` : ""}${
-      upozorneni ? `<p><strong>Upozornění:</strong> ${esc(upozorneni)}</p>` : ""
-    }</div>`;
+    return `<div>${upozorneni ? `<p><strong>Upozornění:</strong> ${esc(upozorneni)}</p>` : ""}${drobne ? `<div class="detail-vyrobce">${drobne}</div>` : ""}</div>`;
   }
 
   /** Kolik kusů dovolí zásoba, když už jsou v košíku „polozky“ (Infinity = bez hlídání zásob).
@@ -715,7 +732,7 @@
                   ${p.dobaVyroby ? `<div class="card"><dt>Doba výroby</dt><dd>${esc(p.dobaVyroby)}</dd></div>` : ""}
                 </dl>`
               : ""}
-            <div class="detail-desc">${p.popis ? popisHtml(p.popis) : ""}${vyrobceHtml(p)}${peceHtml(p)}</div>
+            <div class="detail-desc">${p.popis ? popisHtml(p.popis) : ""}${peceHtml(p)}${upozorneniAVyrobceHtml(p)}</div>
             <div class="card buy">
               ${vyberVelikosti}
               ${vyberBarvy}

@@ -44,17 +44,17 @@ const ZASOBY = {
   "draci-vejce": 2,
 };
 // Upozornění kategorie (sloupec kategorie.upozorneni, zadání 2e-3): ukáže se u každého výrobku v kategorii.
-// Stejný text jako v migraci 20261229120000_faze2e3_kategorie.sql.
-const U_SBERATELSKE = "Sběratelský předmět, není hračka, od 14 let. Nevhodné pro děti do 14 let.";
+// Stejný text jako po migraci 20261229130000_faze2e3b_upozorneni.sql. Na webu nahradí větu o věku (OBCHOD.upozorneniVek).
+const U_SBERATELSKE = "Sběratelský předmět, není hračka, od 14 let.";
 const UPOZORNENI_KATEGORIE = {
   "Sběratelské figurky": U_SBERATELSKE,
   Antistres: U_SBERATELSKE,
 };
-// Vlastní upozornění výrobku (sloupec produkty.upozorneni, zadání 2e-1 a 2e-3). Společné upozornění je v OBCHOD.upozorneni.
-// „Nevhodné pro děti do 14 let“ je od 2e-3 v upozornění kategorie Sběratelské figurky, u výrobku se neopakuje.
-const U_OHEBNE = "Obsahuje pohyblivé a drobné části.";
+// Vlastní upozornění výrobku (sloupec produkty.upozorneni, zadání 2e-1, 2e-3 a 2e-3b). Společné upozornění je v OBCHOD
+// (upozorneniVek + upozorneni). Neopakuje, co je ve společném nebo v kategorii: věk, drobné díly, teplota PLA.
+const U_OHEBNE = "Obsahuje pohyblivé části.";
 const U_TRNITE = "Pozor na špičaté části.";
-const U_PODTACKY = "Nedávejte horké hrnky, PLA se deformuje od cca 55 °C.";
+const U_PODTACKY = "Nedávejte na ně horké hrnky.";
 const U_VAZA = "Nenaplňujte vodou, použijte vložku se sklenicí.";
 const U_MISKA = "Není určeno ke styku s potravinami, neumývat v myčce.";
 const UPOZORNENI = {
@@ -86,7 +86,7 @@ w(`-- =====================================================================
 -- automaticky skriptem supabase/scripts/generuj-seed.mjs, aby se při přepisu nic neztratilo.
 -- Soubor neupravujte ručně, změňte skript nebo produkty.js a vygenerujte ho znovu.
 -- Pouští se jednou, po všech migracích ze supabase/migrations/ (od 20261106120000_faze2_databaze.sql
--- po 20261229120000_faze2e3_kategorie.sql), na prázdnou databázi.
+-- po 20261229130000_faze2e3b_upozorneni.sql), na prázdnou databázi.
 -- =====================================================================
 
 begin;

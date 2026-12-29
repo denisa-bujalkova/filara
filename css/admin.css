@@ -646,3 +646,14 @@
 .admin-akce .admin-smazat {
   align-self: center;
 }
+
+/* Formulář výrobku: chybné pole nebo sekce po neúspěšném uložení (rámeček pole dává .input[aria-invalid] ve styly.css) */
+.admin-chyba-text {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #dc2626;
+}
+
+.card.admin-chyba-sekce {
+  border-color: #dc2626;
+}

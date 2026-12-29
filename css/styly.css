@@ -1236,6 +1236,22 @@ textarea.input {
   color: var(--text);
 }
 
+/* Autor modelu a Výrobce pod upozorněním: nenápadně, ale čitelně (Výrobce je zákonná povinnost).
+   Šedá #5f6a75 má na podkladu stránky kontrast přes 5 : 1. */
+.detail-vyrobce {
+  font-size: 12px;
+  color: #5f6a75;
+}
+
+.detail-vyrobce p {
+  margin: 0 0 4px;
+}
+
+.detail-vyrobce .link {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
 .specs {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

@@ -33,7 +33,7 @@
   - Pod popisem každého výrobku se sám ukáže blok „Materiál a péče“ (texty jsou v MATERIAL_A_PECE níže).
     pece: "ohebne" = k bloku se přidají řádky pro daný typ výrobku (ohebne | led | vaza | miska | podtacky | zavesne).
     Víc typů najednou: pece: ["led", "zavesne"],  Řádek pece můžete vynechat = jen společný blok.
-  - autor: "KOGI3D" = pod blokem se ukáže „Autor modelu: KOGI3D“ (řádek můžete vynechat).
+  - autor: "KOGI3D" = pod upozorněním se drobným písmem ukáže „Autor modelu: KOGI3D“ (řádek můžete vynechat).
   - rucneMalovano: true = u produktu se zobrazí štítek „Ručně malováno“ (řádek můžete vynechat = bez štítku).
   - skladem: 3 = kolik hotových kusů máte. Na webu se číslo nezobrazí, jen nedovolí dát do košíku víc kusů.
     skladem: 0 = výrobek nejde objednat (u výrobku se ukáže „Momentálně vyprodáno“).
@@ -54,9 +54,14 @@ const OBCHOD = {
   // Dokud je tu [DOPLNIT …], zobrazí se na webu žlutě.
   provozovatel: "Klára Klaudy",
   ico: "02215497",
-  // Upozornění, které se ukáže u každého výrobku pod řádkem „Výrobce“. Vlastní upozornění výrobku
-  // (pole „Upozornění“ v administraci) se přidá za tento text.
-  upozorneni: "Obsahuje drobné díly, nevhodné pro děti do 3 let. Nedávejte do úst. PLA měkne od cca 55 °C.",
+  // UPOZORNĚNÍ u výrobku (jeden odstavec pod „Materiál a péče“) se skládá ze tří částí:
+  //   1. věta o věku: upozorneniVek níže, NEBO upozornění kategorie výrobku (Sběratelské figurky
+  //      a Antistres: „Sběratelský předmět, není hračka, od 14 let.“) – nikdy obojí,
+  //   2. upozorneni níže (u všech výrobků),
+  //   3. vlastní upozornění výrobku (pole „Upozornění u výrobku“ v administraci).
+  // Má-li „od 14 let“ platit pro VŠECHNY výrobky, stačí přepsat upozorneniVek, např. na "Není hračka, od 14 let.".
+  upozorneniVek: "Nevhodné pro děti do 3 let.",
+  upozorneni: "Obsahuje drobné díly. Nedávejte do úst. PLA měkne od cca 55 °C.",
 };
 
 // Způsoby dopravy nabízené v košíku. adresa: "vydejni-misto" | "dorucovaci" | "zadna"
@@ -151,10 +156,11 @@ const TRHY = [
 
 // MATERIÁL A PÉČE – ukáže se pod popisem každého výrobku, stačí ho upravit jen tady.
 // Každý řádek začíná "- ", text před dvojtečkou bude tučně (stejně jako odrážky v popisu).
+// Jen o materiálu, péči a čištění. Upozornění (věk, drobné díly, teplota PLA) jsou u OBCHOD nahoře, ne tady.
 const MATERIAL_A_PECE = `
   - Materiál: PLA, lehký a pevný plast vyrobený z kukuřičného škrobu.
   - Ruční dokončení: Každý kus ručně dočistíme a zkontrolujeme. Odstín barvy a drobné detaily se mohou u jednotlivých kusů nepatrně lišit, každý je tak originál.
-  - Chraňte před teplem: PLA měkne už při 50–60 °C. Nenechávejte výrobek za sklem na přímém slunci, v rozpáleném autě ani u topení, krbu či otevřeného ohně.
+  - Chraňte před teplem: Nenechávejte výrobek za sklem na přímém slunci, v rozpáleném autě ani u topení, krbu či otevřeného ohně.
   - Pouze do interiéru: Dlouhodobé UV záření a vlhkost mohou materiál oslabit a barvy vybledit.
   - Čištění: Otřete suchým nebo lehce navlhčeným hadříkem. Nemyjte v myčce na nádobí, horká voda by výrobek zdeformovala.
 `;
@@ -165,20 +171,15 @@ const MATERIAL_A_PECE = `
 const PECE = {
   ohebne: `
     - Pohyblivé klouby: Ohýbejte s citem, při násilném přetočení se klouby mohou rozpojit.
-    - Drobné části: Dekorativní předmět, není hračka. Uchovávejte mimo dosah malých dětí.
   `,
   led: `
     - Pouze LED svíčky: Určeno výhradně pro LED čajové svíčky na baterie. Nikdy nepoužívejte svíčku s otevřeným ohněm.
   `,
-  vaza: `
-    - Pouze pro suché dekorace: Váza není vodotěsná, není určena pro vodu a živé květiny.
-  `,
+  vaza: ``,       // zatím bez textu: voda a vložka se sklenicí jsou v upozornění výrobku (administrace)
   miska: `
-    - Na potraviny ve skořápce: Určeno pro pistácie a oříšky ve skořápce, ne pro volné potraviny. Myjte ručně ve vlažné vodě.
+    - Čištění misky: Myjte ručně ve vlažné vodě.
   `,
-  podtacky: `
-    - Pod hrnky a sklenice: Nevhodné pod horké hrnce, pánve ani konvice s vařící vodou.
-  `,
+  podtacky: ``,   // zatím bez textu: horké hrnky jsou v upozornění výrobku (administrace)
   zavesne: `
     - Lehké a odolné: Nezatěžují větve a při pádu se nerozbijí jako sklo.
   `,

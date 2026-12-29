@@ -855,6 +855,9 @@
 
   let f = null; // rozpracovaný výrobek
   let ciselnikyFormulare = null;
+  // Pole a sekce zvýrazněné po neúspěšném uložení: cesta (např. "nazev", "moznosti.0.cena", "sekce:kategorie") → hlášky.
+  // Zvýraznění zmizí, jakmile kontrola u daného pole chybu přestane hlásit; nová se přidají až při dalším uložení.
+  let chybyPoli = new Map();
   let dalsiKlic = 1;
   const novyKlic = () => `n${dalsiKlic++}`;
   const prazdnaSada = () => ({ typ: "zadna", pocet: 3, kusy: [{ nazev: "", barvy: [] }, { nazev: "", barvy: [] }] });
@@ -928,7 +931,49 @@
       return;
     }
     if (!f) return stranka(`<p class="admin-prazdne">Výrobek neexistuje.</p><p style="text-align:center"><a class="link" href="#vyrobky">← Výrobky</a></p>`);
+    chybyPoli = new Map();
     vykresliFormular();
+  }
+
+  /** Seskupí chyby kontroly podle pole: cesta → [hlášky]. Chyby bez pole (jen v seznamu nahoře) vynechá. */
+  function chybyPodlePole(chyby) {
+    const m = new Map();
+    for (const x of chyby) if (x.cesta) m.set(x.cesta, [...(m.get(x.cesta) || []), x.kratce || x.text]);
+    return m;
+  }
+
+  /** Nechá zvýrazněná jen pole, u kterých chyba trvá (texty podle aktuálního stavu), a překreslí značky. */
+  function obnovChybyPoli() {
+    if (!chybyPoli.size) return;
+    const ted = chybyPodlePole(zkontrolujVyrobek());
+    chybyPoli = new Map([...chybyPoli.keys()].filter((c) => ted.has(c)).map((c) => [c, ted.get(c)]));
+    zobrazChybyPoli();
+  }
+
+  /** Červený rámeček a krátká hláška u každého pole/sekce z chybyPoli. */
+  function zobrazChybyPoli() {
+    const form = document.getElementById("vyrobek-form");
+    if (!form) return;
+    form.querySelectorAll(".admin-chyba-text").forEach((p) => p.remove());
+    form.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid"));
+    form.querySelectorAll(".admin-chyba-sekce").forEach((x) => x.classList.remove("admin-chyba-sekce"));
+    for (const [cesta, texty] of chybyPoli) {
+      const sekce = cesta.startsWith("sekce:");
+      const cil = sekce ? form.querySelector(`[data-sekce="${cesta.slice(6)}"]`) : form.querySelector(`[data-cesta="${cesta}"]`);
+      if (!cil) continue;
+      const p = document.createElement("p");
+      p.className = "admin-chyba-text";
+      p.textContent = texty.join(" ");
+      if (sekce) {
+        cil.classList.add("admin-chyba-sekce");
+        (cil.querySelector(":scope > h2") || cil.firstElementChild).insertAdjacentElement("afterend", p);
+      } else {
+        cil.setAttribute("aria-invalid", "true");
+        p.id = `chyba-${cesta.replace(/\W/g, "-")}`;
+        cil.setAttribute("aria-describedby", p.id);
+        (cil.closest(".field") || cil).insertAdjacentElement("beforeend", p);
+      }
+    }
   }
 
   const zaskrt = (cesta, ano, popisek) => `<label class="admin-prepinac"><input type="checkbox" data-cesta="${cesta}" data-typ="bool" ${ano ? "checked" : ""} />${popisek}</label>`;
@@ -1005,7 +1050,7 @@
           <p class="hint">Vyšší číslo = novější (řazení „Od nejnovějšího“ v nabídce).</p>
         </section>
 
-        <section class="card">
+        <section class="card" data-sekce="kategorie">
           <h2>Kategorie <span class="povinne">*</span></h2>
           <div class="admin-zaskrtavaci">${c.kategorie
             .map((k) => `<label class="admin-prepinac"><input type="checkbox" data-seznam="kategorie" value="${k.id}" ${f.kategorie.includes(k.id) ? "checked" : ""} />${esc(k.nazev)}</label>`)
@@ -1019,7 +1064,7 @@
             .map((t) => `<label class="admin-prepinac"><input type="checkbox" data-seznam="pece" data-hodnota="text" value="${esc(t)}" ${f.pece.includes(t) ? "checked" : ""} />${esc(POPISKY_PECE[t] || t)}</label>`)
             .join("")}</div>
           <label class="field"><span>Upozornění u výrobku</span><textarea class="input" data-cesta="upozorneni" maxlength="500" rows="2">${esc(f.upozorneni)}</textarea></label>
-          <p class="hint">Nepovinné, např. „Pozor na špičaté části.“ Na webu se přidá za společné upozornění${typeof OBCHOD === "object" && OBCHOD && OBCHOD.upozorneni ? ` „${esc(OBCHOD.upozorneni)}“` : ""} (je v data/produkty.js u OBCHOD).</p>
+          <p class="hint">Nepovinné, např. „Pozor na špičaté části.“ Na webu se přidá na konec společného upozornění${typeof OBCHOD === "object" && OBCHOD && OBCHOD.upozorneni ? ` „${esc([OBCHOD.upozorneniVek, OBCHOD.upozorneni].filter(Boolean).join(" "))}“` : ""} (je v data/produkty.js u OBCHOD; věk může nahradit upozornění kategorie). Neopakujte, co už v něm je (drobné díly, věk, teplota PLA).</p>
         </section>
 
         <section class="card">
@@ -1042,7 +1087,7 @@
           ${f.barvy.length ? "" : `<p class="hint">Bez barev: zákazník barvu nevybírá.</p>`}
         </section>
 
-        <section class="card">
+        <section class="card" data-sekce="cena">
           <h2>Cena</h2>
           <div class="admin-zaskrtavaci">
             ${[["cena", "Jedna cena"], ["velikost", "Velikosti s vlastní cenou"], ["varianta", "Varianty s vlastní cenou a fotkami"]]
@@ -1111,10 +1156,18 @@
       </form>`);
     napojFormular();
     if (chyby.length) {
-      document.getElementById("vyrobek-chyby").scrollIntoView({ behavior: "smooth", block: "start" });
-      const prvni = chyby.find((x) => x.cesta);
-      if (prvni) el.querySelector(`[data-cesta="${prvni.cesta}"]`)?.setAttribute("aria-invalid", "true");
-    }
+      // Neúspěšné uložení: zvýraznit všechna chybná pole a sekce.
+      chybyPoli = chybyPodlePole(chyby);
+      zobrazChybyPoli();
+      // Skok na PRVNÍ chybné pole (v pořadí na stránce) a kurzor do něj; seznam nahoře zůstává, ale neskáče se na něj.
+      // Chyba bez pole (např. hláška z databáze) → jen tehdy se ukáže seznam nahoře.
+      const prvni = el.querySelector('#vyrobek-form [aria-invalid="true"], #vyrobek-form .admin-chyba-sekce');
+      if (prvni) {
+        const kurzor = prvni.matches("input, textarea, select") ? prvni : prvni.querySelector("input:not([type=hidden]), textarea, select");
+        prvni.scrollIntoView({ behavior: "smooth", block: "center" });
+        kurzor?.focus({ preventScroll: true });
+      } else document.getElementById("vyrobek-chyby").scrollIntoView({ behavior: "smooth", block: "start" });
+    } else obnovChybyPoli(); // překreslení (přidání varianty, změna typu ceny…): zůstanou jen chyby, které trvají
   }
 
   function dle(cesta) {
@@ -1147,7 +1200,6 @@
       if (t.dataset.cesta) {
         if (t.type === "radio" && !t.checked) return;
         nastav(t.dataset.cesta, hodnota(t));
-        t.removeAttribute("aria-invalid");
         if (t.dataset.nahled) document.getElementById("nahled-popisu").innerHTML = popisHtml(f.popis);
         if (t.dataset.prekreslit && e.type === "change") {
           if (t.dataset.cesta === "typ" && f.typ !== "cena" && !f.moznosti.length) f.moznosti.push({ id: null, klic: novyKlic(), nazev: "", cena: null, aktivni: true, barvy: [], sada: prazdnaSada() });
@@ -1160,6 +1212,7 @@
         if (t.checked && i < 0) seznam.push(v);
         if (!t.checked && i >= 0) seznam.splice(i, 1);
       }
+      obnovChybyPoli(); // opravené pole přestane být červené
     };
     form.addEventListener("input", zmena);
     form.addEventListener("change", zmena);
@@ -1256,36 +1309,37 @@
 
   function zkontrolujVyrobek() {
     const chyby = [];
-    const pridej = (text, cesta) => chyby.push({ text, cesta });
-    if (!f.nazev.trim()) pridej("Vyplňte název výrobku.", "nazev");
-    if (!f.kategorie.length) pridej("Vyberte aspoň jednu kategorii.");
+    // cesta = pole (nebo "sekce:…"), které se zvýrazní; kratce = hláška přímo u pole (jinak se použije text).
+    const pridej = (text, cesta, kratce) => chyby.push({ text, cesta, kratce });
+    if (!f.nazev.trim()) pridej("Vyplňte název výrobku.", "nazev", "Vyplňte název.");
+    if (!f.kategorie.length) pridej("Vyberte aspoň jednu kategorii.", "sekce:kategorie");
     const celeCislo = (n) => Number.isInteger(n) && n >= 0;
-    if (f.poradi != null && !Number.isInteger(f.poradi)) pridej("Pořadí musí být celé číslo.", "poradi");
+    if (f.poradi != null && !Number.isInteger(f.poradi)) pridej("Pořadí musí být celé číslo.", "poradi", "Zadejte celé číslo.");
     const kontrolaSady = (s, kde, cesta) => {
-      if (s.typ === "stejne" && !(Number.isInteger(s.pocet) && s.pocet >= 2 && s.pocet <= 20)) pridej(`${kde}: sada stejných kusů musí mít 2 až 20 kusů.`, `${cesta}.pocet`);
+      if (s.typ === "stejne" && !(Number.isInteger(s.pocet) && s.pocet >= 2 && s.pocet <= 20)) pridej(`${kde}: sada stejných kusů musí mít 2 až 20 kusů.`, `${cesta}.pocet`, "Zadejte 2 až 20 kusů.");
       if (s.typ === "kusy") {
         if (s.kusy.length < 2) pridej(`${kde}: sada musí mít aspoň 2 kusy.`);
-        s.kusy.forEach((k, j) => !k.nazev.trim() && pridej(`${kde}: vyplňte název ${j + 1}. kusu sady.`, `${cesta}.kusy.${j}.nazev`));
+        s.kusy.forEach((k, j) => !k.nazev.trim() && pridej(`${kde}: vyplňte název ${j + 1}. kusu sady.`, `${cesta}.kusy.${j}.nazev`, "Vyplňte název kusu."));
       }
       if (s.typ !== "zadna" && !f.barvy.length && !(s.typ === "kusy" && s.kusy.every((k) => k.barvy.length)))
         pridej(`${kde}: u sady si zákazník volí barvu každého kusu – vyberte výrobku aspoň jednu barvu.`);
     };
     if (f.typ === "cena") {
-      if (!celeCislo(f.cena)) pridej("Zadejte cenu v celých korunách (0 nebo víc).", "cena");
+      if (!celeCislo(f.cena)) pridej("Zadejte cenu v celých korunách (0 nebo víc).", "cena", "Zadejte cenu v celých korunách.");
       kontrolaSady(f.sada, "Sada", "sada");
     } else {
       const druh = f.typ === "varianta" ? "Varianta" : "Velikost";
-      if (!f.moznosti.length) pridej(`Přidejte aspoň jednu ${druh.toLowerCase()}, nebo zvolte jednu cenu.`);
+      if (!f.moznosti.length) pridej(`Přidejte aspoň jednu ${druh.toLowerCase()}, nebo zvolte jednu cenu.`, "sekce:cena");
       const nazvy = new Set();
       f.moznosti.forEach((m, i) => {
         const kde = `${druh} ${i + 1}`;
-        if (!m.nazev.trim()) pridej(`${kde}: vyplňte název.`, `moznosti.${i}.nazev`);
-        else if (nazvy.has(m.nazev.trim())) pridej(`${kde}: název „${m.nazev.trim()}“ už má jiná ${druh.toLowerCase()}.`, `moznosti.${i}.nazev`);
+        if (!m.nazev.trim()) pridej(`${kde}: vyplňte název.`, `moznosti.${i}.nazev`, "Vyplňte název.");
+        else if (nazvy.has(m.nazev.trim())) pridej(`${kde}: název „${m.nazev.trim()}“ už má jiná ${druh.toLowerCase()}.`, `moznosti.${i}.nazev`, "Tento název už je použitý.");
         nazvy.add(m.nazev.trim());
-        if (!celeCislo(m.cena)) pridej(`${kde}: zadejte cenu v celých korunách (0 nebo víc).`, `moznosti.${i}.cena`);
+        if (!celeCislo(m.cena)) pridej(`${kde}: zadejte cenu v celých korunách (0 nebo víc).`, `moznosti.${i}.cena`, "Zadejte cenu v celých korunách.");
         kontrolaSady(m.sada, kde, `moznosti.${i}.sada`);
       });
-      if (f.moznosti.length && !f.moznosti.some((m) => m.aktivni)) pridej(`Aspoň jedna ${druh.toLowerCase()} musí být nabízená na webu.`);
+      if (f.moznosti.length && !f.moznosti.some((m) => m.aktivni)) pridej(`Aspoň jedna ${druh.toLowerCase()} musí být nabízená na webu.`, "sekce:cena");
     }
     return chyby;
   }
