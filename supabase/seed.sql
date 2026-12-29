@@ -6,7 +6,7 @@
 -- automaticky skriptem supabase/scripts/generuj-seed.mjs, aby se při přepisu nic neztratilo.
 -- Soubor neupravujte ručně, změňte skript nebo produkty.js a vygenerujte ho znovu.
 -- Pouští se jednou, po všech migracích ze supabase/migrations/ (od 20261106120000_faze2_databaze.sql
--- po 20261218120000_faze2e1_upozorneni.sql), na prázdnou databázi.
+-- po 20261229120000_faze2e3_kategorie.sql), na prázdnou databázi.
 -- =====================================================================
 
 begin;
@@ -56,17 +56,19 @@ insert into public.barvy (nazev, hex, poradi) values
   ('Oranžovošedivá', 'linear-gradient(135deg, #F97316, #A8A29E)', 20),
   ('Zelená se třpytkami', 'radial-gradient(circle at 30% 30%, #E8F5EF 0 1px, transparent 1.5px), radial-gradient(circle at 68% 42%, #E8F5EF 0 1px, transparent 1.5px), radial-gradient(circle at 42% 72%, #E8F5EF 0 1px, transparent 1.5px), #2F5052', 21);
 
--- Kategorie (z KATEGORIE)
-insert into public.kategorie (nazev, poradi) values
-  ('Zvířata', 0),
-  ('Dekorace', 1),
-  ('Květiny', 2),
-  ('Domácnost', 3),
-  ('Vánoce', 4),
-  ('Podzim', 5),
-  ('Halloween', 6),
-  ('Klíčenky', 7),
-  ('Fidgety', 8);
+-- Kategorie (z KATEGORIE). Sběratelské figurky a Antistres už založila migrace 2e-3, tady se jim jen nastaví pořadí.
+insert into public.kategorie (nazev, poradi, upozorneni) values
+  ('Zvířata', 0, ''),
+  ('Dekorace', 1, ''),
+  ('Květiny', 2, ''),
+  ('Domácnost', 3, ''),
+  ('Vánoce', 4, ''),
+  ('Podzim', 5, ''),
+  ('Halloween', 6, ''),
+  ('Klíčenky', 7, ''),
+  ('Sběratelské figurky', 8, 'Sběratelský předmět, není hračka, od 14 let. Nevhodné pro děti do 14 let.'),
+  ('Antistres', 9, 'Sběratelský předmět, není hračka, od 14 let. Nevhodné pro děti do 14 let.')
+on conflict (nazev) do update set poradi = excluded.poradi, upozorneni = excluded.upozorneni;
 
 -- Vlk (vlk)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
@@ -103,7 +105,7 @@ Díky velkému množství pohyblivých kloubů je neuvěřitelně ohebný, krout
 - Detailní zpracování: Precizní 3D tisk s důrazem na výrazné ostny, uhrančivé oči a plynulý, přirozený pohyb kloubů.', 'PLA', array['ohebne']::text[], 'KOGI3D', '', '', '',
   false, false, null, 'velikost',
   false, 'bez_hlidani', false, true, 3);
-insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had', id from public.kategorie where nazev in ('Zvířata');
+insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had', id from public.kategorie where nazev in ('Sběratelské figurky');
 insert into public.moznosti (produkt_id, nazev, cena, poradi, sada_stejne_kusy) values ('had', 'S', 150, 0, false);
 insert into public.moznosti (produkt_id, nazev, cena, poradi, sada_stejne_kusy) values ('had', 'M', 290, 1, false);
 insert into public.moznosti (produkt_id, nazev, cena, poradi, sada_stejne_kusy) values ('had', 'L', 390, 2, false);
@@ -209,7 +211,7 @@ insert into public.zasoby (produkt_id, barva_id, pocet) values ('svicen', (selec
 
 -- Váza žebrovaná (vaza)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  'vaza', 'Váza žebrovaná', '', 'PLA', array['vaza']::text[], 'Sabre Design', '', '', '',
+  'vaza', 'Váza žebrovaná', '', 'PLA', array['vaza']::text[], 'Sabre Design', 'Nenaplňujte vodou, použijte vložku se sklenicí.', '', '',
   false, false, null, 'velikost',
   false, 'po_barvach', false, true, 9);
 insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'vaza', id from public.kategorie where nazev in ('Dekorace', 'Podzim');
@@ -230,14 +232,14 @@ insert into public.zasoby (produkt_id, barva_id, pocet) values ('vaza', (select 
 
 -- Miska na pistácie (miska-na-pistacie)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  'miska-na-pistacie', 'Miska na pistácie', '', 'PLA', array['miska']::text[], '', '', '', '',
+  'miska-na-pistacie', 'Miska na pistácie', '', 'PLA', array['miska']::text[], '', 'Není určeno ke styku s potravinami, neumývat v myčce.', '', '',
   false, false, 250, 'velikost',
   false, 'bez_hlidani', false, true, 10);
 insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'miska-na-pistacie', id from public.kategorie where nazev in ('Domácnost');
 
 -- Podtácky 4 ks + miska (podtacky)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  'podtacky', 'Podtácky 4 ks + miska', '', 'PLA', array['podtacky']::text[], '', '', '', '',
+  'podtacky', 'Podtácky 4 ks + miska', '', 'PLA', array['podtacky']::text[], '', 'Nedávejte horké hrnky, PLA se deformuje od cca 55 °C. Není určeno ke styku s potravinami, neumývat v myčce.', '', '',
   false, false, 250, 'velikost',
   false, 'po_barvach', false, true, 11);
 insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'podtacky', id from public.kategorie where nazev in ('Domácnost');
@@ -308,10 +310,10 @@ insert into public.zasoby (produkt_id, barva_id, pocet) values ('duch', (select 
 
 -- Drak trnitý (drak)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  'drak', 'Drak trnitý', '', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Nevhodné pro děti do 14 let, obsahuje pohyblivé a drobné části. Pozor na špičaté části.', '', '',
+  'drak', 'Drak trnitý', '', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Obsahuje pohyblivé a drobné části. Pozor na špičaté části.', '', '',
   false, false, null, 'velikost',
   false, 'po_barvach', false, true, 15);
-insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'drak', id from public.kategorie where nazev in ('Zvířata');
+insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'drak', id from public.kategorie where nazev in ('Sběratelské figurky');
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('drak', (select id from public.barvy where nazev = 'Zelenomodrá'), 0, false, true);
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('drak', (select id from public.barvy where nazev = 'Modrofialová'), 1, false, true);
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('drak', (select id from public.barvy where nazev = 'Červená'), 2, false, true);
@@ -406,10 +408,10 @@ insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni
 
 Díky velkému množství pohyblivých kloubů je neuvěřitelně ohebný, kroutí se úplně jako živý a skvěle padne do ruky. Poslouží jako nepřehlédnutelná dekorace na stůl či poličku, chytlavá antistresová hračka i skvělý dárek pro milovníky netradičních doplňků.
 
-- Detailní zpracování: Precizní 3D tisk s důrazem na detailní ostny a plynulý, přirozený pohyb kloubů.', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Nevhodné pro děti do 14 let, obsahuje pohyblivé a drobné části. Pozor na špičaté části.', '', '',
+- Detailní zpracování: Precizní 3D tisk s důrazem na detailní ostny a plynulý, přirozený pohyb kloubů.', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Obsahuje pohyblivé a drobné části. Pozor na špičaté části.', '', '',
   false, false, null, 'velikost',
   false, 'po_barvach', false, true, 21);
-insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-trnity', id from public.kategorie where nazev in ('Zvířata');
+insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-trnity', id from public.kategorie where nazev in ('Sběratelské figurky');
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('had-trnity', (select id from public.barvy where nazev = 'Zelená'), 0, false, true);
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('had-trnity', (select id from public.barvy where nazev = 'Modrozelená'), 1, false, true);
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('had-trnity', (select id from public.barvy where nazev = 'Oranžovošedivá'), 2, false, true);
@@ -429,10 +431,10 @@ insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni
 Díky velkému množství pohyblivých kloubů je had neuvěřitelně ohebný a skvěle padne do ruky. Spolu se stojánkem tvoří nepřehlédnutelnou dekoraci, ale zároveň funguje jako chytlavá antistresová hračka a originální dárek pro všechny milovníky plazů.
 
 - Set 2 v 1: Obsahuje dlouhého flexibilního trnitého hada a padnoucí stojánek ve tvaru větve.
-- Detailní zpracování: Precizní 3D tisk s důrazem na plastické šupiny/ostny, plynulý pohyb kloubů a věrohodnou strukturu dřeva.', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Nevhodné pro děti do 14 let, obsahuje pohyblivé a drobné části. Pozor na špičaté části.', '', '',
+- Detailní zpracování: Precizní 3D tisk s důrazem na plastické šupiny/ostny, plynulý pohyb kloubů a věrohodnou strukturu dřeva.', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Obsahuje pohyblivé a drobné části. Pozor na špičaté části.', '', '',
   false, false, 590, 'velikost',
   false, 'bez_hlidani', false, true, 22);
-insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-trnity-se-stromem', id from public.kategorie where nazev in ('Zvířata');
+insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-trnity-se-stromem', id from public.kategorie where nazev in ('Sběratelské figurky');
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('had-trnity-se-stromem', (select id from public.barvy where nazev = 'Zelená'), 0, false, true);
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('had-trnity-se-stromem', (select id from public.barvy where nazev = 'Modrozelená'), 1, false, true);
 insert into public.fotky (produkt_id, barva_id, moznost_id, url, poradi) values ('had-trnity-se-stromem', (select id from public.barvy where nazev = 'Zelená'), null, 'obrazky/had-trnity-se-stromem-zelena-1.jpg', 0);
@@ -450,7 +452,7 @@ Had s jemnými liniemi, hladkým tělem a zvědavě vztyčenou hlavou představu
 - Elegantní vzhled: Precizní 3D tisk s důrazem na hladký povrch těla, plynulý přirozený pohyb a věrohodnou strukturu dřevěného podstavce.', 'PLA', array['ohebne']::text[], 'KOGI3D', '', '', '',
   false, false, 490, 'velikost',
   false, 'bez_hlidani', false, true, 23);
-insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-hladky-se-stromem', id from public.kategorie where nazev in ('Zvířata');
+insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-hladky-se-stromem', id from public.kategorie where nazev in ('Sběratelské figurky');
 
 -- Chameleon se stromem (chameleon-se-stromem)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
@@ -487,11 +489,11 @@ insert into public.zasoby (produkt_id, barva_id, pocet) values ('draci-vejce', n
 
 -- Had KOGI (had-kogi)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  'had-kogi', 'Had KOGI', '', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Nevhodné pro děti do 14 let, obsahuje pohyblivé a drobné části.', '', '',
+  'had-kogi', 'Had KOGI', '', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Obsahuje pohyblivé a drobné části.', '', '',
   false, false, 390, 'velikost',
   false, 'bez_hlidani', true, true, 27);
 insert into public.vyprodano_poznamky (produkt_id, barva_id, poznamka) values ('had-kogi', null, 'TESTOVACÍ: tiskárna v opravě');
-insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-kogi', id from public.kategorie where nazev in ('Zvířata');
+insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-kogi', id from public.kategorie where nazev in ('Sběratelské figurky');
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('had-kogi', (select id from public.barvy where nazev = 'Modrá'), 0, false, true);
 insert into public.produkt_barvy (produkt_id, barva_id, poradi, vyprodano_rucne, vyprodano_nabidnout_vyrobu) values ('had-kogi', (select id from public.barvy where nazev = 'Zelená'), 1, false, true);
 insert into public.fotky (produkt_id, barva_id, moznost_id, url, poradi) values ('had-kogi', (select id from public.barvy where nazev = 'Modrá'), null, 'obrazky/had-kogi-modra-1.jpg', 0);
@@ -627,7 +629,7 @@ insert into public.fotky (produkt_id, barva_id, moznost_id, url, poradi) values 
 
 -- Váza (vaza-strukturovana)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  'vaza-strukturovana', 'Váza', '', 'PLA', array['vaza']::text[], 'Sabre Design', '', '', '',
+  'vaza-strukturovana', 'Váza', '', 'PLA', array['vaza']::text[], 'Sabre Design', 'Nenaplňujte vodou, použijte vložku se sklenicí.', '', '',
   false, false, null, 'velikost',
   false, 'bez_hlidani', false, true, 34);
 insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'vaza-strukturovana', id from public.kategorie where nazev in ('Dekorace', 'Podzim');

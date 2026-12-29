@@ -96,7 +96,7 @@ const BARVY = [
   { nazev: "Zelená se třpytkami", hex: "radial-gradient(circle at 30% 30%, #E8F5EF 0 1px, transparent 1.5px), radial-gradient(circle at 68% 42%, #E8F5EF 0 1px, transparent 1.5px), radial-gradient(circle at 42% 72%, #E8F5EF 0 1px, transparent 1.5px), #2F5052" },
 ];
 
-const KATEGORIE = ["Zvířata", "Dekorace", "Květiny", "Domácnost", "Vánoce", "Podzim", "Halloween", "Klíčenky", "Fidgety"];
+const KATEGORIE = ["Zvířata", "Dekorace", "Květiny", "Domácnost", "Vánoce", "Podzim", "Halloween", "Klíčenky", "Sběratelské figurky", "Antistres"];
 
 // Fotky, které se střídají v kruhu na úvodní stránce (nejlépe čtvercové, výrobek uprostřed).
 // Když seznam necháte prázdný [], ukáže se místo nich obrázek tiskárny.
@@ -132,6 +132,7 @@ const TRHY = [
     id: "liska-na-polici",              // krátký jedinečný název bez mezer a diakritiky
     nazev: "Liška na polici",
     kategorie: "Zvířata",               // Zvířata | Dekorace | Květiny | Domácnost | Vánoce | Podzim | Halloween | Klíčenky
+                                        // | Sběratelské figurky | Antistres
                                         // víc kategorií: ["Dekorace", "Podzim"]
     cena: 350,                          // nebo velikosti (viz návod nahoře), pak řádek cena vynechte
     material: "PLA",
@@ -225,7 +226,7 @@ const PRODUKTY = [
   {
     id: "had",
     nazev: "Had hladký",
-    kategorie: "Zvířata",
+    kategorie: "Sběratelské figurky",
     velikosti: [
       { nazev: "S", cena: 150 },
       { nazev: "M", cena: 290 },
@@ -426,7 +427,7 @@ const PRODUKTY = [
   {
     id: "drak",
     nazev: "Drak trnitý",
-    kategorie: "Zvířata",
+    kategorie: "Sběratelské figurky",
     velikosti: [
       { nazev: "Malý", cena: 290 },
       { nazev: "Velký", cena: 490 },
@@ -548,7 +549,7 @@ const PRODUKTY = [
   {
     id: "had-trnity",
     nazev: "Had trnitý",
-    kategorie: "Zvířata",
+    kategorie: "Sběratelské figurky",
     velikosti: [
       // { nazev: "Malý", cena: 250 },   // zatím skrytá – zapnete smazáním // na začátku řádku
       { nazev: "Velký", cena: 490 },
@@ -573,7 +574,7 @@ const PRODUKTY = [
   {
     id: "had-trnity-se-stromem",
     nazev: "Had trnitý se stromem",
-    kategorie: "Zvířata",
+    kategorie: "Sběratelské figurky",
     cena: 590,
     material: "PLA",
     pece: "ohebne",
@@ -595,7 +596,7 @@ const PRODUKTY = [
   {
     id: "had-hladky-se-stromem",
     nazev: "Had hladký se stromem",
-    kategorie: "Zvířata",
+    kategorie: "Sběratelské figurky",
     cena: 490,
     material: "PLA",
     pece: "ohebne",
@@ -661,7 +662,7 @@ const PRODUKTY = [
   {
     id: "had-kogi",
     nazev: "Had KOGI",
-    kategorie: "Zvířata",
+    kategorie: "Sběratelské figurky",
     cena: 390,
     material: "PLA",
     pece: "ohebne",

@@ -4,6 +4,7 @@
      zasoba        { rezim: "bez_hlidani" | "celkem" | "po_barvach", celkem: počet, poBarvach: { "Bílá": počet } }
      vyprodanoRucne, nabidnoutVyrobu    ruční „Momentálně vyprodáno“ u výrobku a jestli nabídnout „Objednat do výroby“
      barvyRucne    { "Zelená": { nabidnout: false } }  ručně vyprodané barvy
+     upozorneniKategorii  ["…"]  upozornění kategorií výrobku (sloupec kategorie.upozorneni, např. u Sběratelských figurek)
    Interní poznámka admina k vyprodání je v tabulce, kterou web vůbec nečte. */
 (function () {
   "use strict";
@@ -11,7 +12,7 @@
   // Tabulka → sloupce, které web potřebuje.
   const TABULKY = {
     barvy: "id,nazev,hex,poradi",
-    kategorie: "id,nazev,poradi",
+    kategorie: "id,nazev,poradi,upozorneni",
     produkty:
       "id,nazev,popis,material,pece,autor,upozorneni,rozmery,doba_vyroby,doporuceny,rucne_malovano,cena,typ_moznosti,sada_stejne_kusy,rezim_zasob,vyprodano_rucne,vyprodano_nabidnout_vyrobu,poradi",
     produkt_kategorie: "produkt_id,kategorie_id",
@@ -124,6 +125,7 @@
     barvaPodleId = new Map(r.barvy.map((b) => [b.id, b.nazev]));
     const poradiKategorie = new Map(r.kategorie.map((k, i) => [k.id, i]));
     const nazevKategorie = new Map(r.kategorie.map((k) => [k.id, k.nazev]));
+    const upozorneniKategorie = new Map(r.kategorie.map((k) => [k.id, String(k.upozorneni || "").trim()]));
     const kategorie = podle(r.produkt_kategorie, "produkt_id");
     const barvy = podle(r.produkt_barvy, "produkt_id");
     const moznosti = podle(r.moznosti.filter((m) => m.aktivni), "produkt_id");
@@ -153,17 +155,18 @@
         if (s !== undefined) v.sada = s;
         return v;
       });
+      const kat = (kategorie.get(p.id) || [])
+        .slice()
+        .sort((a, b) => poradiKategorie.get(a.kategorie_id) - poradiKategorie.get(b.kategorie_id));
       const o = {
         id: p.id,
         nazev: p.nazev,
-        kategorie: (kategorie.get(p.id) || [])
-          .slice()
-          .sort((a, b) => poradiKategorie.get(a.kategorie_id) - poradiKategorie.get(b.kategorie_id))
-          .map((k) => nazevKategorie.get(k.kategorie_id))
-          .filter(Boolean),
+        kategorie: kat.map((k) => nazevKategorie.get(k.kategorie_id)).filter(Boolean),
         material: p.material,
         pece: p.pece || [],
         autor: p.autor,
+        // Upozornění kategorií výrobku (např. Sběratelské figurky), každý text jen jednou.
+        upozorneniKategorii: [...new Set(kat.map((k) => upozorneniKategorie.get(k.kategorie_id)).filter(Boolean))],
         upozorneni: p.upozorneni,
         rozmery: p.rozmery,
         dobaVyroby: p.doba_vyroby,

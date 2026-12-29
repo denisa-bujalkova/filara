@@ -217,11 +217,12 @@
     return `<h3>Materiál a péče</h3>${popisHtml(odrazky)}${p.autor ? popisHtml(`Autor modelu: ${p.autor}`) : ""}`;
   }
 
-  /** Pod popisem: výrobce (údaje z OBCHOD) a upozornění – společné z OBCHOD.upozorneni, za ním vlastní u výrobku. */
+  /** Pod popisem: výrobce (údaje z OBCHOD) a upozornění – společné z OBCHOD.upozorneni, za ním upozornění kategorií
+      výrobku (např. Sběratelské figurky) a nakonec vlastní u výrobku. Stejný text se neopakuje. */
   function vyrobceHtml(p) {
     const vyrobce = [OBCHOD.provozovatel, OBCHOD.adresa].filter(Boolean).map(esc);
     if (OBCHOD.email) vyrobce.push(`<a class="link" href="mailto:${esc(OBCHOD.email)}">${esc(OBCHOD.email)}</a>`);
-    const upozorneni = [OBCHOD.upozorneni, p.upozorneni].map((t) => String(t || "").trim()).filter(Boolean).join(" ");
+    const upozorneni = [...new Set([OBCHOD.upozorneni, ...(p.upozorneniKategorii || []), p.upozorneni].map((t) => String(t || "").trim()).filter(Boolean))].join(" ");
     // Obal <div>: u výrobku bez popisu by jinak řádek dostal tučný styl úvodní věty (.detail-desc > p:first-child).
     return `<div>${vyrobce.length ? `<p><strong>Výrobce:</strong> ${vyrobce.join(", ")}</p>` : ""}${
       upozorneni ? `<p><strong>Upozornění:</strong> ${esc(upozorneni)}</p>` : ""

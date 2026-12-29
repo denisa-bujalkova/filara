@@ -43,14 +43,29 @@ const ZASOBY = {
   "had-trnity": { "Zelená": 2, "Modrozelená": 1, "Oranžovošedivá": 1 },
   "draci-vejce": 2,
 };
-// Vlastní upozornění výrobku (sloupec produkty.upozorneni, zadání 2e-1). Společné upozornění je v OBCHOD.upozorneni.
-const U_OHEBNE = "Nevhodné pro děti do 14 let, obsahuje pohyblivé a drobné části.";
+// Upozornění kategorie (sloupec kategorie.upozorneni, zadání 2e-3): ukáže se u každého výrobku v kategorii.
+// Stejný text jako v migraci 20261229120000_faze2e3_kategorie.sql.
+const U_SBERATELSKE = "Sběratelský předmět, není hračka, od 14 let. Nevhodné pro děti do 14 let.";
+const UPOZORNENI_KATEGORIE = {
+  "Sběratelské figurky": U_SBERATELSKE,
+  Antistres: U_SBERATELSKE,
+};
+// Vlastní upozornění výrobku (sloupec produkty.upozorneni, zadání 2e-1 a 2e-3). Společné upozornění je v OBCHOD.upozorneni.
+// „Nevhodné pro děti do 14 let“ je od 2e-3 v upozornění kategorie Sběratelské figurky, u výrobku se neopakuje.
+const U_OHEBNE = "Obsahuje pohyblivé a drobné části.";
 const U_TRNITE = "Pozor na špičaté části.";
+const U_PODTACKY = "Nedávejte horké hrnky, PLA se deformuje od cca 55 °C.";
+const U_VAZA = "Nenaplňujte vodou, použijte vložku se sklenicí.";
+const U_MISKA = "Není určeno ke styku s potravinami, neumývat v myčce.";
 const UPOZORNENI = {
   "had-kogi": U_OHEBNE,
   "had-trnity": `${U_OHEBNE} ${U_TRNITE}`,
   "had-trnity-se-stromem": `${U_OHEBNE} ${U_TRNITE}`,
   drak: `${U_OHEBNE} ${U_TRNITE}`,
+  podtacky: `${U_PODTACKY} ${U_MISKA}`,   // sada obsahuje i misku
+  vaza: U_VAZA,
+  "vaza-strukturovana": U_VAZA,
+  "miska-na-pistacie": U_MISKA,
 };
 // Vymyšlené ruční „Momentálně vyprodáno“ (pro vyzkoušení přepínače).
 const RUCNE_VYPRODANO_BARVA = [
@@ -71,7 +86,7 @@ w(`-- =====================================================================
 -- automaticky skriptem supabase/scripts/generuj-seed.mjs, aby se při přepisu nic neztratilo.
 -- Soubor neupravujte ručně, změňte skript nebo produkty.js a vygenerujte ho znovu.
 -- Pouští se jednou, po všech migracích ze supabase/migrations/ (od 20261106120000_faze2_databaze.sql
--- po 20261218120000_faze2e1_upozorneni.sql), na prázdnou databázi.
+-- po 20261229120000_faze2e3_kategorie.sql), na prázdnou databázi.
 -- =====================================================================
 
 begin;
@@ -101,9 +116,10 @@ w("-- Barvy (z BARVY)");
 w("insert into public.barvy (nazev, hex, poradi) values");
 w(BARVY.map((b, i) => `  (${q(b.nazev)}, ${q(b.hex)}, ${i})`).join(",\n") + ";\n");
 
-w("-- Kategorie (z KATEGORIE)");
-w("insert into public.kategorie (nazev, poradi) values");
-w(KATEGORIE.map((k, i) => `  (${q(k)}, ${i})`).join(",\n") + ";\n");
+w("-- Kategorie (z KATEGORIE). Sběratelské figurky a Antistres už založila migrace 2e-3, tady se jim jen nastaví pořadí.");
+w("insert into public.kategorie (nazev, poradi, upozorneni) values");
+w(KATEGORIE.map((k, i) => `  (${q(k)}, ${i}, ${q(UPOZORNENI_KATEGORIE[k])})`).join(",\n"));
+w("on conflict (nazev) do update set poradi = excluded.poradi, upozorneni = excluded.upozorneni;\n");
 
 const varovani = [];
 PRODUKTY.forEach((p, i) => {
@@ -179,4 +195,5 @@ fs.writeFileSync(vystup, out.join("\n"));
 console.log(`Výrobků: ${PRODUKTY.length}, řádků: ${out.length}`);
 varovani.forEach((v) => console.warn("VAROVÁNÍ:", v));
 for (const id of Object.keys(UPOZORNENI)) if (!PRODUKTY.some((p) => p.id === id)) console.warn("VAROVÁNÍ: upozornění pro neznámý výrobek", id);
+for (const k of Object.keys(UPOZORNENI_KATEGORIE)) if (!KATEGORIE.includes(k)) console.warn("VAROVÁNÍ: upozornění pro neznámou kategorii", k);
 for (const id of Object.keys(ZASOBY)) if (!PRODUKTY.some((p) => p.id === id)) console.warn("VAROVÁNÍ: zásoba pro neznámý výrobek", id);
