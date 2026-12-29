@@ -59,9 +59,9 @@ const OBCHOD = {
   //      a Antistres: „Sběratelský předmět, není hračka, od 14 let.“) – nikdy obojí,
   //   2. upozorneni níže (u všech výrobků),
   //   3. vlastní upozornění výrobku (pole „Upozornění u výrobku“ v administraci).
-  // Má-li „od 14 let“ platit pro VŠECHNY výrobky, stačí přepsat upozorneniVek, např. na "Není hračka, od 14 let.".
-  upozorneniVek: "Nevhodné pro děti do 3 let.",
-  upozorneni: "Obsahuje drobné díly. Nedávejte do úst. PLA měkne od cca 55 °C.",
+  // Věk platí pro všechny výrobky (2e-3b). Původní věta byla "Nevhodné pro děti do 3 let.".
+  upozorneniVek: "Není hračka, od 14 let.",
+  upozorneni: "Obsahuje drobné díly, nedávejte do úst. PLA měkne od cca 55 °C.",
 };
 
 // Způsoby dopravy nabízené v košíku. adresa: "vydejni-misto" | "dorucovaci" | "zadna"
@@ -162,7 +162,7 @@ const MATERIAL_A_PECE = `
   - Ruční dokončení: Každý kus ručně dočistíme a zkontrolujeme. Odstín barvy a drobné detaily se mohou u jednotlivých kusů nepatrně lišit, každý je tak originál.
   - Chraňte před teplem: Nenechávejte výrobek za sklem na přímém slunci, v rozpáleném autě ani u topení, krbu či otevřeného ohně.
   - Pouze do interiéru: Dlouhodobé UV záření a vlhkost mohou materiál oslabit a barvy vybledit.
-  - Čištění: Otřete suchým nebo lehce navlhčeným hadříkem. Nemyjte v myčce na nádobí, horká voda by výrobek zdeformovala.
+  - Čištění: Otřete suchým nebo lehce navlhčeným hadříkem.
 `;
 
 // Doplňkové řádky podle typu výrobku – přidají se na konec bloku „Materiál a péče“.
@@ -176,9 +176,7 @@ const PECE = {
     - Pouze LED svíčky: Určeno výhradně pro LED čajové svíčky na baterie. Nikdy nepoužívejte svíčku s otevřeným ohněm.
   `,
   vaza: ``,       // zatím bez textu: voda a vložka se sklenicí jsou v upozornění výrobku (administrace)
-  miska: `
-    - Čištění misky: Myjte ručně ve vlažné vodě.
-  `,
+  miska: ``,      // zatím bez textu: čištění je ve společném bloku, potraviny a myčka v upozornění výrobku (administrace)
   podtacky: ``,   // zatím bez textu: horké hrnky jsou v upozornění výrobku (administrace)
   zavesne: `
     - Lehké a odolné: Nezatěžují větve a při pádu se nerozbijí jako sklo.

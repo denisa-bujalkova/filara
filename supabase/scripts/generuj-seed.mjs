@@ -50,18 +50,17 @@ const UPOZORNENI_KATEGORIE = {
   "Sběratelské figurky": U_SBERATELSKE,
   Antistres: U_SBERATELSKE,
 };
-// Vlastní upozornění výrobku (sloupec produkty.upozorneni, zadání 2e-1, 2e-3 a 2e-3b). Společné upozornění je v OBCHOD
-// (upozorneniVek + upozorneni). Neopakuje, co je ve společném nebo v kategorii: věk, drobné díly, teplota PLA.
-const U_OHEBNE = "Obsahuje pohyblivé části.";
+// Vlastní upozornění výrobku (sloupec produkty.upozorneni, zadání 2e-1, 2e-3, 2e-3b a 2e-3c). Společné upozornění je v OBCHOD
+// (upozorneniVek + upozorneni). Neopakuje, co je ve společném, v kategorii nebo v „Materiál a péče“:
+// věk, drobné díly, teplota PLA, pohyblivé klouby (2e-3c: „Obsahuje pohyblivé části.“ odstraněno).
 const U_TRNITE = "Pozor na špičaté části.";
 const U_PODTACKY = "Nedávejte na ně horké hrnky.";
 const U_VAZA = "Nenaplňujte vodou, použijte vložku se sklenicí.";
 const U_MISKA = "Není určeno ke styku s potravinami, neumývat v myčce.";
 const UPOZORNENI = {
-  "had-kogi": U_OHEBNE,
-  "had-trnity": `${U_OHEBNE} ${U_TRNITE}`,
-  "had-trnity-se-stromem": `${U_OHEBNE} ${U_TRNITE}`,
-  drak: `${U_OHEBNE} ${U_TRNITE}`,
+  "had-trnity": U_TRNITE,
+  "had-trnity-se-stromem": U_TRNITE,
+  drak: U_TRNITE,
   podtacky: `${U_PODTACKY} ${U_MISKA}`,   // sada obsahuje i misku
   vaza: U_VAZA,
   "vaza-strukturovana": U_VAZA,
@@ -86,7 +85,7 @@ w(`-- =====================================================================
 -- automaticky skriptem supabase/scripts/generuj-seed.mjs, aby se při přepisu nic neztratilo.
 -- Soubor neupravujte ručně, změňte skript nebo produkty.js a vygenerujte ho znovu.
 -- Pouští se jednou, po všech migracích ze supabase/migrations/ (od 20261106120000_faze2_databaze.sql
--- po 20261229130000_faze2e3b_upozorneni.sql), na prázdnou databázi.
+-- po 20261229140000_faze2e3c_upozorneni.sql), na prázdnou databázi.
 -- =====================================================================
 
 begin;

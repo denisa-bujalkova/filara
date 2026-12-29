@@ -6,7 +6,7 @@
 -- automaticky skriptem supabase/scripts/generuj-seed.mjs, aby se při přepisu nic neztratilo.
 -- Soubor neupravujte ručně, změňte skript nebo produkty.js a vygenerujte ho znovu.
 -- Pouští se jednou, po všech migracích ze supabase/migrations/ (od 20261106120000_faze2_databaze.sql
--- po 20261229130000_faze2e3b_upozorneni.sql), na prázdnou databázi.
+-- po 20261229140000_faze2e3c_upozorneni.sql), na prázdnou databázi.
 -- =====================================================================
 
 begin;
@@ -310,7 +310,7 @@ insert into public.zasoby (produkt_id, barva_id, pocet) values ('duch', (select 
 
 -- Drak trnitý (drak)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  'drak', 'Drak trnitý', '', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Obsahuje pohyblivé části. Pozor na špičaté části.', '', '',
+  'drak', 'Drak trnitý', '', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Pozor na špičaté části.', '', '',
   false, false, null, 'velikost',
   false, 'po_barvach', false, true, 15);
 insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'drak', id from public.kategorie where nazev in ('Sběratelské figurky');
@@ -408,7 +408,7 @@ insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni
 
 Díky velkému množství pohyblivých kloubů je neuvěřitelně ohebný, kroutí se úplně jako živý a skvěle padne do ruky. Poslouží jako nepřehlédnutelná dekorace na stůl či poličku, chytlavá antistresová hračka i skvělý dárek pro milovníky netradičních doplňků.
 
-- Detailní zpracování: Precizní 3D tisk s důrazem na detailní ostny a plynulý, přirozený pohyb kloubů.', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Obsahuje pohyblivé části. Pozor na špičaté části.', '', '',
+- Detailní zpracování: Precizní 3D tisk s důrazem na detailní ostny a plynulý, přirozený pohyb kloubů.', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Pozor na špičaté části.', '', '',
   false, false, null, 'velikost',
   false, 'po_barvach', false, true, 21);
 insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-trnity', id from public.kategorie where nazev in ('Sběratelské figurky');
@@ -431,7 +431,7 @@ insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni
 Díky velkému množství pohyblivých kloubů je had neuvěřitelně ohebný a skvěle padne do ruky. Spolu se stojánkem tvoří nepřehlédnutelnou dekoraci, ale zároveň funguje jako chytlavá antistresová hračka a originální dárek pro všechny milovníky plazů.
 
 - Set 2 v 1: Obsahuje dlouhého flexibilního trnitého hada a padnoucí stojánek ve tvaru větve.
-- Detailní zpracování: Precizní 3D tisk s důrazem na plastické šupiny/ostny, plynulý pohyb kloubů a věrohodnou strukturu dřeva.', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Obsahuje pohyblivé části. Pozor na špičaté části.', '', '',
+- Detailní zpracování: Precizní 3D tisk s důrazem na plastické šupiny/ostny, plynulý pohyb kloubů a věrohodnou strukturu dřeva.', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Pozor na špičaté části.', '', '',
   false, false, 590, 'velikost',
   false, 'bez_hlidani', false, true, 22);
 insert into public.produkt_kategorie (produkt_id, kategorie_id) select 'had-trnity-se-stromem', id from public.kategorie where nazev in ('Sběratelské figurky');
@@ -489,7 +489,7 @@ insert into public.zasoby (produkt_id, barva_id, pocet) values ('draci-vejce', n
 
 -- Had KOGI (had-kogi)
 insert into public.produkty (id, nazev, popis, material, pece, autor, upozorneni, rozmery, doba_vyroby, doporuceny, rucne_malovano, cena, typ_moznosti, sada_stejne_kusy, rezim_zasob, vyprodano_rucne, vyprodano_nabidnout_vyrobu, poradi) values (
-  'had-kogi', 'Had KOGI', '', 'PLA', array['ohebne']::text[], 'KOGI3D', 'Obsahuje pohyblivé části.', '', '',
+  'had-kogi', 'Had KOGI', '', 'PLA', array['ohebne']::text[], 'KOGI3D', '', '', '',
   false, false, 390, 'velikost',
   false, 'bez_hlidani', true, true, 27);
 insert into public.vyprodano_poznamky (produkt_id, barva_id, poznamka) values ('had-kogi', null, 'TESTOVACÍ: tiskárna v opravě');
