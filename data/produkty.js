@@ -66,10 +66,12 @@ const OBCHOD = {
 
 // Způsoby dopravy nabízené v košíku. adresa: "vydejni-misto" | "dorucovaci" | "zadna"
 // Řádky začínající // jsou skryté. Dopravu znovu zapnete smazáním // na začátku řádku.
+// kod = způsob dopravy pro databázi ("zasilkovna" / "osobni"). Cenu Zásilkovny web přepíše hodnotou
+// z nastavení v adminu (cena_zasilkovna), číslo tady je jen záloha.
 const DOPRAVA = [
-  // { nazev: "Zásilkovna – výdejní místo", cena: 79, adresa: "vydejni-misto" },
+  { nazev: "Zásilkovna – výdejní místo", cena: 99, adresa: "vydejni-misto", kod: "zasilkovna" },
   // { nazev: "PPL – doručení na adresu", cena: 129, adresa: "dorucovaci" },
-  { nazev: "Osobní odběr (po domluvě)", cena: 0, adresa: "zadna" },
+  { nazev: "Osobní odběr (po domluvě)", cena: 0, adresa: "zadna", kod: "osobni" },
 ];
 
 // Barvy, ze kterých si zákazník vybírá. Každá má název a odstín jako kód #RRGGBB (podle něj se kreslí kolečko).

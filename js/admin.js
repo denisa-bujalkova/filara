@@ -439,7 +439,7 @@
             <div><dt>E-mail</dt><dd><a class="link" href="mailto:${esc(o.email)}">${esc(o.email)}</a></dd></div>
             ${o.telefon ? `<div><dt>Telefon</dt><dd><a class="link" href="tel:${esc(String(o.telefon).replace(/[^\d+]/g, ""))}">${esc(o.telefon)}</a></dd></div>` : ""}
             <div><dt>Doprava</dt><dd>${esc(o.doprava_nazev)}</dd></div>
-            ${o.zasilkovna_nazev ? `<div><dt>Výdejní místo</dt><dd>${esc(o.zasilkovna_nazev)}</dd></div>` : ""}
+            ${o.zasilkovna_nazev || o.zasilkovna_id ? `<div><dt>Výdejní místo</dt><dd>${esc(o.zasilkovna_nazev)}${o.zasilkovna_id ? `<br /><span class="hint">ID místa: ${esc(o.zasilkovna_id)}</span>` : ""}</dd></div>` : ""}
           </dl>
           ${o.poznamka_zakaznika ? `<p class="hint" style="margin-top:12px">Poznámka zákazníka:</p><p class="admin-poznamka">${esc(o.poznamka_zakaznika)}</p>` : ""}
         </section>

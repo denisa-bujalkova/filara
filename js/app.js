@@ -30,6 +30,10 @@
     barvaPodleNazvu = new Map(BARVY.map((b) => [klicBarvy(b.nazev), b]));
     MAX_KUSU = Math.max(1, Math.floor(Number(k.nastaveni.max_kusu_vyrobku)) || 10);
     if (typeof k.nastaveni.text_vyroba === "string" && k.nastaveni.text_vyroba.trim()) TEXT_VYROBA = k.nastaveni.text_vyroba.trim();
+    // Cena Zásilkovny se nastavuje v adminu (cena_zasilkovna); databáze ji při objednávce stejně počítá sama.
+    const cenaZasilkovny = Math.floor(Number(k.nastaveni.cena_zasilkovna));
+    if (Number.isFinite(cenaZasilkovny) && cenaZasilkovny >= 0)
+      DOPRAVA.filter((d) => d.kod === "zasilkovna").forEach((d) => (d.cena = cenaZasilkovny));
   }
 
   /** „1 kus“, „2 kusy“, „5 kusů“ */
@@ -910,11 +914,11 @@
   /* ---------- Košík a objednávka ---------- */
 
   // Rozepsané údaje zákazníka – zůstanou vyplněné i po změně počtu kusů.
-  const udaje = { jmeno: "", email: "", telefon: "", doprava: 0, misto: "", ulice: "", mesto: "", psc: "", poznamka: "" };
+  const udaje = { jmeno: "", email: "", telefon: "", doprava: 0, zasilkovna_id: "", zasilkovna_nazev: "", ulice: "", mesto: "", psc: "", poznamka: "" };
 
   // Na přání zákazníka si prohlížeč zapamatuje kontaktní údaje pro příští objednávku (jen v tomto prohlížeči, nikam se neposílají).
   const KLIC_UDAJU = "filara-udaje-v1";
-  const PAMATOVANE_UDAJE = ["jmeno", "email", "telefon", "misto", "ulice", "mesto", "psc"];
+  const PAMATOVANE_UDAJE = ["jmeno", "email", "telefon", "zasilkovna_id", "zasilkovna_nazev", "ulice", "mesto", "psc"];
   let zapamatovat = false;
   try {
     const ulozene = JSON.parse(localStorage.getItem(KLIC_UDAJU) || "null");
@@ -1054,8 +1058,11 @@
     const typ = DOPRAVA[udaje.doprava].adresa;
     const el = document.getElementById("adresa");
     if (typ === "vydejni-misto")
-      el.innerHTML = `<label class="field"><span>Výdejní místo Zásilkovny <span class="povinne">*</span></span><input class="input" name="misto" value="${esc(udaje.misto)}" placeholder="Např. Praha 4, Budějovická 15 – Albert" /></label>
-        <p class="hint" style="margin-bottom:14px">Výdejní místo najdete na <a class="link" href="https://www.zasilkovna.cz/pobocky" target="_blank" rel="noreferrer">zasilkovna.cz/pobocky</a>.</p>`;
+      el.innerHTML = `<div class="field"><span>Výdejní místo Zásilkovny <span class="povinne">*</span></span>
+          ${udaje.zasilkovna_id ? `<p class="vydejni-misto" style="margin:6px 0 10px"><strong>${esc(udaje.zasilkovna_nazev)}</strong></p>` : `<p class="hint" style="margin:6px 0 10px">Zatím nemáte vybrané výdejní místo.</p>`}
+          <button type="button" class="btn btn-secondary" name="misto" id="vybrat-misto">${udaje.zasilkovna_id ? "Změnit výdejní místo" : "Vybrat výdejní místo"}</button>
+        </div>
+        <p class="hint" id="misto-chyba" role="alert" hidden></p>`;
     else if (typ === "dorucovaci")
       el.innerHTML = `<label class="field"><span>Ulice a číslo popisné <span class="povinne">*</span></span><input class="input" name="ulice" autocomplete="street-address" value="${esc(udaje.ulice)}" /></label>
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:14px 0">
@@ -1073,6 +1080,54 @@
       <div><span>Zboží (${pocetKusu()} ks)</span><span>${kc.format(zbozi)}</span></div>
       <div><span>${esc(d.nazev)}</span><span>${d.cena ? kc.format(d.cena) : "Zdarma"}</span></div>
       <div class="total"><span>Celkem</span><span>${kc.format(zbozi + d.cena)}</span></div>`;
+  }
+
+  /* ---------- Zásilkovna: výběr výdejního místa (oficiální widget) ---------- */
+
+  // ID výdejního místa Zásilkovny je číslo. Stejné pravidlo hlídá i databáze.
+  const PLATNE_ID_MISTA = /^[0-9]{1,12}$/;
+  const SKRIPT_ZASILKOVNY = "https://widget.packeta.com/v6/www/js/library.js";
+  let nacitaniZasilkovny = null;
+
+  function nactiWidgetZasilkovny() {
+    if (window.Packeta?.Widget) return Promise.resolve();
+    if (!nacitaniZasilkovny)
+      nacitaniZasilkovny = new Promise((hotovo, chyba) => {
+        const s = document.createElement("script");
+        s.src = SKRIPT_ZASILKOVNY;
+        s.async = true;
+        s.onload = () => (window.Packeta?.Widget ? hotovo() : chyba(new Error("Widget Zásilkovny se nenačetl.")));
+        s.onerror = () => chyba(new Error("Skript Zásilkovny se nepodařilo stáhnout."));
+        document.head.append(s);
+      }).catch((e) => {
+        nacitaniZasilkovny = null; // příště zkusit znovu
+        throw e;
+      });
+    return nacitaniZasilkovny;
+  }
+
+  /** Text výdejního místa pro zákazníka i admina: název a adresa. */
+  function popisMista(m) {
+    const adresa = [m.street, [m.zip, m.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    const text = m.formatedValue || [m.place, m.name, adresa].filter(Boolean).join(", ");
+    return String(text).replace(/\s+/g, " ").trim().slice(0, 300);
+  }
+
+  /** Otevře mapu Zásilkovny. Vrátí { id, nazev } vybraného místa, nebo null, když zákazník okno zavřel. */
+  async function vyberVydejniMisto() {
+    const klic = window.FILARA_CONFIG?.zasilkovnaApiKey;
+    if (!klic) throw new Error("Chybí zasilkovnaApiKey v js/config.js.");
+    await nactiWidgetZasilkovny();
+    return new Promise((hotovo) => {
+      window.Packeta.Widget.pick(
+        klic,
+        (m) => {
+          const id = m ? String(m.id ?? "").trim() : "";
+          hotovo(m && PLATNE_ID_MISTA.test(id) ? { id, nazev: popisMista(m) || `Výdejní místo ${id}` } : null);
+        },
+        { language: "cs", country: "cz" },
+      );
+    });
   }
 
   /* ---------- Odeslání objednávky do databáze ---------- */
@@ -1120,6 +1175,8 @@
         return `${p ? `Výrobek „${esc(p.nazev)}“` : "Jeden výrobek"} můžete v jedné objednávce koupit nejvýš ${limit}×. Pokud potřebujete víc kusů, <a class="link" href="#kontakt">napište nám</a>, domluvíme se.`;
       }
       case "neplatna_objednavka":
+        if (/Zásilkovn/.test(String(chyba.detail ?? "")))
+          return "Výdejní místo Zásilkovny se nepodařilo ověřit. Vyberte ho prosím znovu tlačítkem „Změnit výdejní místo“ a objednávku odešlete.";
         return `Objednávku se nepodařilo odeslat, protože se mezitím změnila nabídka. Obnovte prosím stránku a zkontrolujte košík. Pokud potíže trvají, ${kontakt}.`;
       case "turnstile_neovereno":
         return "Nepodařilo se ověřit, že nejste robot. Potvrďte prosím ověření nad tlačítkem a objednávku odešlete znovu.";
@@ -1235,6 +1292,7 @@
             <div class="totals">
               <div><span>Zboží</span><span>${kc.format(o.cena_zbozi)}</span></div>
               <div><span>${esc(o.doprava_nazev)}</span><span>${o.doprava_cena ? kc.format(o.doprava_cena) : "Zdarma"}</span></div>
+              ${o.zasilkovna_nazev ? `<p class="hint" style="margin:0">Výdejní místo: ${esc(o.zasilkovna_nazev)}</p>` : ""}
               <div class="total"><span>Celkem</span><span>${kc.format(o.cena_celkem)}</span></div>
             </div>
           </section>
@@ -1255,7 +1313,7 @@
     if (udaje.jmeno.trim().length < 3) chyby.push("Vyplňte jméno a příjmení."), pole.push("jmeno");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(udaje.email.trim())) chyby.push("Zadejte platný e-mail."), pole.push("email");
     if (!/^\+?[0-9 ]{9,16}$/.test(udaje.telefon.trim())) chyby.push("Zadejte platné telefonní číslo."), pole.push("telefon");
-    if (typ === "vydejni-misto" && udaje.misto.trim().length < 3) chyby.push("Zadejte výdejní místo Zásilkovny."), pole.push("misto");
+    if (typ === "vydejni-misto" && !PLATNE_ID_MISTA.test(udaje.zasilkovna_id)) chyby.push("Vyberte prosím výdejní místo Zásilkovny."), pole.push("misto");
     if (typ === "dorucovaci") {
       if (udaje.ulice.trim().length < 3) chyby.push("Vyplňte ulici a číslo popisné."), pole.push("ulice");
       if (udaje.mesto.trim().length < 2) chyby.push("Vyplňte město."), pole.push("mesto");
@@ -1318,6 +1376,26 @@
       vykresliSoucty();
     });
 
+    // Výběr výdejního místa: mapa Zásilkovny (widget) se načte až po kliknutí.
+    form.addEventListener("click", async (e) => {
+      if (!e.target.closest("#vybrat-misto")) return;
+      const chyba = document.getElementById("misto-chyba");
+      chyba.hidden = true;
+      try {
+        const misto = await vyberVydejniMisto();
+        if (!misto) return; // zákazník okno zavřel bez výběru
+        udaje.zasilkovna_id = misto.id;
+        udaje.zasilkovna_nazev = misto.nazev;
+        if (!form.isConnected) return;
+        vykresliAdresu();
+        document.getElementById("vybrat-misto")?.focus();
+      } catch (err) {
+        console.error("Mapu výdejních míst se nepodařilo otevřít:", err);
+        chyba.textContent = "Mapu výdejních míst se nepodařilo načíst. Zkuste to prosím znovu, nebo zvolte osobní odběr.";
+        chyba.hidden = false;
+      }
+    });
+
     // Ověření „nejste robot“ (Cloudflare Turnstile) nad tlačítkem; token ověří Edge Function na serveru.
     const overeni = window.FilaraOvereni.vloz(document.getElementById("overeni-objednavky"), "objednavka");
 
@@ -1328,12 +1406,13 @@
       if (kosik.some((pol) => stavPolozky(pol).pryc || stavPolozky(pol).malo)) return obnovBlokaci();
       if (!zkontrolujUdaje(form)) return;
       const box = document.getElementById("chyby");
-      // Zásilkovna přijde v kroku 2e; do databáze teď jde jen osobní odběr.
-      if (DOPRAVA[udaje.doprava].adresa !== "zadna") {
-        box.innerHTML = "Tento způsob dopravy zatím nejde objednat online. Vyberte prosím osobní odběr.";
+      const doprava = DOPRAVA[udaje.doprava];
+      if (doprava.kod !== "osobni" && doprava.kod !== "zasilkovna") {
+        box.innerHTML = "Tento způsob dopravy zatím nejde objednat online. Vyberte prosím jiný.";
         box.hidden = false;
         return;
       }
+      const sZasilkovnou = doprava.kod === "zasilkovna";
       const token = overeni.token();
       if (!token) {
         box.innerHTML = hlaskaBezOvereni(overeni, "objednávku");
@@ -1352,7 +1431,8 @@
             jmeno: udaje.jmeno.trim(),
             email: udaje.email.trim(),
             telefon: udaje.telefon.trim(),
-            doprava: "osobni",
+            doprava: doprava.kod,
+            ...(sZasilkovnou ? { zasilkovna_id: udaje.zasilkovna_id, zasilkovna_nazev: udaje.zasilkovna_nazev } : {}),
             poznamka: udaje.poznamka.trim(),
             klic_odeslani: klicOdeslani,
           },
@@ -1360,7 +1440,7 @@
           token,
         );
         // Hotovo: údaje k platbě uložit, košík vyprázdnit, ukázat „Děkujeme“.
-        ulozOdeslanou(objednavka);
+        ulozOdeslanou(sZasilkovnou ? { zasilkovna_nazev: udaje.zasilkovna_nazev, ...objednavka } : objednavka);
         kosik = [];
         ulozKosik();
         klicOdeslani = null;
